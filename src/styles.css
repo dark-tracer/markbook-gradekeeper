@@ -124,6 +124,54 @@
   color: oklch(0.45 0.2 27);
 }
 
+/* Class summary table (screen + print) */
+.class-summary-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.class-summary-table th,
+.class-summary-table td {
+  border: 1px solid var(--color-border);
+  padding: 8px 10px;
+  text-align: center;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.class-summary-table thead th {
+  background: oklch(0.96 0.01 250);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--color-foreground);
+}
+.class-summary-table .th-sub {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--color-muted-foreground);
+  margin-top: 2px;
+}
+.class-summary-table tbody tr:nth-child(even) td {
+  background: oklch(0.985 0.005 240);
+}
+.class-summary-table .final-cell {
+  font-weight: 700;
+}
+.class-summary-table .print-final-high {
+  background-color: oklch(0.95 0.08 150) !important;
+  color: oklch(0.32 0.16 150);
+}
+.class-summary-table .print-final-mid {
+  background-color: oklch(0.96 0.1 80) !important;
+  color: oklch(0.38 0.16 65);
+}
+.class-summary-table .print-final-low {
+  background-color: oklch(0.95 0.08 27) !important;
+  color: oklch(0.42 0.2 27);
+}
+.class-summary-table tfoot .class-avg-row td {
+  background: oklch(0.92 0.01 250) !important;
+  font-weight: 700;
+}
+
 /* Print styles */
 @media print {
   .no-print, .no-print * {
@@ -134,11 +182,55 @@
     margin: 0 !important;
     background: white !important;
     color: black !important;
+    box-shadow: none !important;
   }
   body {
     background: white !important;
   }
   table, th, td {
-    border-color: #999 !important;
+    border-color: #666 !important;
+  }
+  /* Class summary printed table */
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  .class-summary-table {
+    font-size: 10pt;
+    page-break-inside: auto;
+  }
+  .class-summary-table thead {
+    display: table-header-group;
+  }
+  .class-summary-table tfoot {
+    display: table-footer-group;
+  }
+  .class-summary-table tr {
+    page-break-inside: avoid;
+  }
+  .class-summary-table th,
+  .class-summary-table td {
+    padding: 5px 6px;
+  }
+  .class-summary-table thead th {
+    background: #eee !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .class-summary-table tbody tr:nth-child(even) td {
+    background: #f6f6f6 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .class-summary-table tfoot .class-avg-row td {
+    background: #ddd !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .class-summary-table .print-final-high,
+  .class-summary-table .print-final-mid,
+  .class-summary-table .print-final-low {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
