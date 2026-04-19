@@ -468,14 +468,14 @@ function ClassDetailPage() {
         onOpenChange={(o) => !o && setConfirmDeleteStudent(null)}
         title={`Remove ${confirmDeleteStudent?.name ?? "student"}?`}
         description="All recorded marks for this student will be deleted."
-        onConfirm={deleteStudent}
+        onConfirm={() => { void deleteStudent(); }}
       />
       <ConfirmDialog
         open={!!confirmDeleteSubject}
         onOpenChange={(o) => !o && setConfirmDeleteSubject(null)}
         title={`Delete ${confirmDeleteSubject?.subject_name ?? "subject"}?`}
         description="All marks recorded under this subject for every student in the class will be deleted."
-        onConfirm={deleteSubject}
+        onConfirm={() => { void deleteSubject(); }}
       />
 
       {marksFor && (
