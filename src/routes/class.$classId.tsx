@@ -18,6 +18,7 @@ import {
   X,
   FileText,
   Calculator,
+  Printer,
 } from "lucide-react";
 import {
   Dialog,
@@ -267,7 +268,19 @@ function ClassDetailPage() {
             {isClassTeacher && subjects.length > 0 && ` · ${subjects.length} subject${subjects.length === 1 ? "" : "s"}`}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() =>
+              navigate({
+                to: "/class-summary/$classId",
+                params: { classId },
+                search: { subject: subjectScope ?? undefined } as any,
+              })
+            }
+          >
+            <Printer className="h-4 w-4 mr-1.5" /> Print Class Summary
+          </Button>
           {isClassTeacher && (
             <Button variant="outline" onClick={() => setAddSubjectOpen(true)}>
               <Plus className="h-4 w-4 mr-1.5" /> Subject
