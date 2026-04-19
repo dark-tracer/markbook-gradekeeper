@@ -17,6 +17,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SummaryStudentIdRouteImport } from './routes/summary.$studentId'
 import { Route as ClassClassIdRouteImport } from './routes/class.$classId'
+import { Route as ClassSummaryClassIdRouteImport } from './routes/class-summary.$classId'
 
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
@@ -58,6 +59,11 @@ const ClassClassIdRoute = ClassClassIdRouteImport.update({
   path: '/class/$classId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClassSummaryClassIdRoute = ClassSummaryClassIdRouteImport.update({
+  id: '/class-summary/$classId',
+  path: '/class-summary/$classId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/role-selection': typeof RoleSelectionRoute
   '/settings': typeof SettingsRoute
+  '/class-summary/$classId': typeof ClassSummaryClassIdRoute
   '/class/$classId': typeof ClassClassIdRoute
   '/summary/$studentId': typeof SummaryStudentIdRoute
 }
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/role-selection': typeof RoleSelectionRoute
   '/settings': typeof SettingsRoute
+  '/class-summary/$classId': typeof ClassSummaryClassIdRoute
   '/class/$classId': typeof ClassClassIdRoute
   '/summary/$studentId': typeof SummaryStudentIdRoute
 }
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/role-selection': typeof RoleSelectionRoute
   '/settings': typeof SettingsRoute
+  '/class-summary/$classId': typeof ClassSummaryClassIdRoute
   '/class/$classId': typeof ClassClassIdRoute
   '/summary/$studentId': typeof SummaryStudentIdRoute
 }
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/role-selection'
     | '/settings'
+    | '/class-summary/$classId'
     | '/class/$classId'
     | '/summary/$studentId'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/role-selection'
     | '/settings'
+    | '/class-summary/$classId'
     | '/class/$classId'
     | '/summary/$studentId'
   id:
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/role-selection'
     | '/settings'
+    | '/class-summary/$classId'
     | '/class/$classId'
     | '/summary/$studentId'
   fileRoutesById: FileRoutesById
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RoleSelectionRoute: typeof RoleSelectionRoute
   SettingsRoute: typeof SettingsRoute
+  ClassSummaryClassIdRoute: typeof ClassSummaryClassIdRoute
   ClassClassIdRoute: typeof ClassClassIdRoute
   SummaryStudentIdRoute: typeof SummaryStudentIdRoute
 }
@@ -192,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClassClassIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/class-summary/$classId': {
+      id: '/class-summary/$classId'
+      path: '/class-summary/$classId'
+      fullPath: '/class-summary/$classId'
+      preLoaderRoute: typeof ClassSummaryClassIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -202,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RoleSelectionRoute: RoleSelectionRoute,
   SettingsRoute: SettingsRoute,
+  ClassSummaryClassIdRoute: ClassSummaryClassIdRoute,
   ClassClassIdRoute: ClassClassIdRoute,
   SummaryStudentIdRoute: SummaryStudentIdRoute,
 }
