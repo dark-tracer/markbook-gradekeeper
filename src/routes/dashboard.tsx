@@ -1,0 +1,219 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Protected } from "@/components/Protected";
+import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { InlineEdit } from "@/components/InlineEdit";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { toast } from "sonner";
+import { Plus, Trash2, Users, ArrowRight } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+export const Route = createFileRoute("/dashboard")({
+  component: () => (
+    <Protected>
+      <DashboardPage />
+    </Protected>
+  ),
+});
+
+type ClassRow = {
+  id: string;
+  name: string;
+  created_at: string;
+  student_count?: number;
+};
+
+function DashboardPage() {
+  const { user, profile } = useAuth();
+  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<ClassRow | null>(null);
+
+  const load = async () => {
+    if (!user) return;
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("classes")
+      .select("id, name, created_at, students(count)")
+      .order("created_at", { ascending: false });
+    if (error) toast.error(error.message);
+    setClasses(
+      (data ?? []).map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        created_at: c.created_at,
+        student_count: c.students?.[0]?.count ?? 0,
+      })),
+    );
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const create = async () => {
+    const name = newName.trim();
+    if (!name) {
+      toast.error("Please enter a class name");
+      return;
+    }
+    if (name.length > 60) {
+      toast.error("Maximum 60 characters");
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.from("classes").insert({ user_id: user!.id, name });
+    setBusy(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Class created");
+    setCreateOpen(false);
+    setNewName("");
+    void load();
+  };
+
+  const rename = async (id: string, name: string) => {
+    const { error } = await supabase.from("classes").update({ name }).eq("id", id);
+    if (error) {
+      toast.error(error.message);
+      throw error;
+    }
+    toast.success("Class renamed");
+    void load();
+  };
+
+  const del = async () => {
+    if (!confirmDelete) return;
+    const { error } = await supabase.from("classes").delete().eq("id", confirmDelete.id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Class deleted");
+    setConfirmDelete(null);
+    void load();
+  };
+
+  return (
+    <>
+      <div className="flex items-end justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-3xl font-bold">Classes</h1>
+          <p className="text-muted-foreground mt-1">
+            {profile?.role === "class_teacher"
+              ? "Create classes, manage students, and record marks across subjects."
+              : `Recording marks for ${profile?.subject_name ?? "your subject"}.`}
+          </p>
+        </div>
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus className="h-4 w-4 mr-1.5" />
+          New class
+        </Button>
+      </div>
+
+      <div className="mt-8">
+        {loading ? (
+          <div className="text-muted-foreground">Loading classes…</div>
+        ) : classes.length === 0 ? (
+          <Card className="p-12 text-center border-dashed">
+            <div className="h-16 w-16 mx-auto rounded-full bg-primary-soft text-primary flex items-center justify-center">
+              <Users className="h-7 w-7" />
+            </div>
+            <h3 className="mt-4 text-lg font-semibold">No classes yet</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Create your first class to start adding students and marks.
+            </p>
+            <Button className="mt-5" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4 mr-1.5" /> Create your first class
+            </Button>
+          </Card>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {classes.map((c) => (
+              <Card key={c.id} className="p-5 hover:shadow-md transition group">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <InlineEdit
+                      value={c.name}
+                      onSave={(v) => rename(c.id, v)}
+                      className="text-lg font-semibold"
+                    />
+                    <div className="mt-1 text-sm text-muted-foreground">
+                      {c.student_count ?? 0} student{(c.student_count ?? 0) === 1 ? "" : "s"}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setConfirmDelete(c)}
+                    className="opacity-0 group-hover:opacity-100 transition rounded p-1.5 hover:bg-destructive/10 text-destructive"
+                    aria-label="Delete class"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+                <Link
+                  to="/class/$classId"
+                  params={{ classId: c.id }}
+                  className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                >
+                  Open class <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create new class</DialogTitle>
+            <DialogDescription>Give your class a clear name.</DialogDescription>
+          </DialogHeader>
+          <Input
+            autoFocus
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="e.g. Year 6 Blue"
+            maxLength={60}
+            onKeyDown={(e) => e.key === "Enter" && create()}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={create} disabled={busy}>
+              {busy ? "Creating…" : "Create class"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => !o && setConfirmDelete(null)}
+        title={`Delete ${confirmDelete?.name ?? "class"}?`}
+        description="All students, subjects, and marks in this class will be permanently removed. This cannot be undone."
+        confirmText="Delete class"
+        onConfirm={del}
+      />
+    </>
+  );
+}

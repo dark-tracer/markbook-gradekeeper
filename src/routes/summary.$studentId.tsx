@@ -1,0 +1,250 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useAuth } from "@/lib/auth";
+import { Navigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/Logo";
+import { Sonner } from "@/components/Sonner";
+import { Printer, ArrowLeft } from "lucide-react";
+import { calculateResult, gradeColorClass, type Settings as GradingSettings, DEFAULT_SETTINGS } from "@/lib/grading";
+
+type SearchParams = { subject?: string };
+
+export const Route = createFileRoute("/summary/$studentId")({
+  validateSearch: (search: Record<string, unknown>): SearchParams => ({
+    subject: typeof search.subject === "string" ? search.subject : undefined,
+  }),
+  component: SummaryPage,
+});
+
+type ScoreEntry = { id: string; category: "classwork" | "class_test" | "homework"; score: number; total_possible: number };
+
+function SummaryPage() {
+  const { user, profile, loading: authLoading } = useAuth();
+  const { studentId } = Route.useParams();
+  const { subject: subjectId } = Route.useSearch();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [studentName, setStudentName] = useState("");
+  const [className, setClassName] = useState("");
+  const [subjectName, setSubjectName] = useState<string | null>(null);
+  const [entries, setEntries] = useState<ScoreEntry[]>([]);
+  const [examScore, setExamScore] = useState<number | null>(null);
+  const [settings, setSettings] = useState<GradingSettings>(DEFAULT_SETTINGS);
+  const [remarks, setRemarks] = useState("");
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      setLoading(true);
+      const { data: stud } = await supabase
+        .from("students")
+        .select("id, name, class_id, classes(name)")
+        .eq("id", studentId)
+        .maybeSingle();
+      if (stud) {
+        setStudentName(stud.name);
+        setClassName((stud as any).classes?.name ?? "");
+      }
+
+      if (subjectId) {
+        const { data: sub } = await supabase
+          .from("class_subjects")
+          .select("subject_name")
+          .eq("id", subjectId)
+          .maybeSingle();
+        setSubjectName(sub?.subject_name ?? null);
+      }
+
+      let eq = supabase.from("score_entries").select("*").eq("student_id", studentId).order("created_at");
+      if (subjectId) eq = eq.eq("subject_id", subjectId);
+      else eq = eq.is("subject_id", null);
+      const { data: es } = await eq;
+      setEntries((es as ScoreEntry[]) ?? []);
+
+      let xq = supabase.from("exam_scores").select("score").eq("student_id", studentId);
+      if (subjectId) xq = xq.eq("subject_id", subjectId);
+      else xq = xq.is("subject_id", null);
+      const { data: xs } = await xq.maybeSingle();
+      setExamScore(xs ? Number(xs.score) : null);
+
+      const { data: sett } = await supabase.from("settings").select("*").eq("user_id", user.id).maybeSingle();
+      if (sett) {
+        setSettings({
+          classwork_weight: Number(sett.classwork_weight),
+          classtest_weight: Number(sett.classtest_weight),
+          homework_weight: Number(sett.homework_weight),
+          ca_percentage: Number(sett.ca_percentage),
+          exam_percentage: Number(sett.exam_percentage),
+        });
+      }
+      setLoading(false);
+    })();
+  }, [user, studentId, subjectId]);
+
+  if (authLoading) return null;
+  if (!user) return <Navigate to="/login" />;
+  if (!profile) return <Navigate to="/role-selection" />;
+  if (loading) return <div className="p-10 text-muted-foreground">Loading…</div>;
+
+  const result = calculateResult(
+    entries.map((e) => ({ category: e.category, score: e.score, total_possible: e.total_possible })),
+    examScore,
+    settings,
+  );
+
+  const cats: { key: ScoreEntry["category"]; label: string; weight: number; converted: number }[] = [
+    { key: "classwork", label: "Classwork", weight: settings.classwork_weight, converted: result.classwork_converted },
+    { key: "class_test", label: "Class Tests", weight: settings.classtest_weight, converted: result.classtest_converted },
+    { key: "homework", label: "Homework", weight: settings.homework_weight, converted: result.homework_converted },
+  ];
+
+  return (
+    <div className="min-h-screen bg-muted/30">
+      {/* Toolbar */}
+      <div className="no-print sticky top-0 bg-card border-b px-6 py-3 flex items-center justify-between">
+        <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/dashboard" })}>
+          <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
+        </Button>
+        <Button onClick={() => window.print()}>
+          <Printer className="h-4 w-4 mr-1.5" /> Print
+        </Button>
+      </div>
+
+      <div className="print-area max-w-3xl mx-auto bg-white shadow-sm my-6 p-10 print:p-0 print:my-0 print:max-w-none print:shadow-none">
+        {/* Header */}
+        <div className="flex items-start justify-between border-b pb-5">
+          <div className="flex items-center gap-3">
+            <Logo size={40} />
+            <div>
+              <div className="text-xl font-bold">MarkBook</div>
+              <div className="text-xs text-muted-foreground">Every mark, perfectly recorded.</div>
+            </div>
+          </div>
+          <div className="text-right text-sm">
+            <div className="font-semibold">Term 1, 2025</div>
+            <div className="text-muted-foreground">Student summary</div>
+          </div>
+        </div>
+
+        {/* Student info */}
+        <div className="mt-6">
+          <h1 className="text-2xl font-bold">{studentName}</h1>
+          <div className="mt-1 text-sm text-muted-foreground">
+            Class: <span className="text-foreground font-medium">{className}</span>
+            {subjectName && (
+              <>
+                {" · "}Subject: <span className="text-foreground font-medium">{subjectName}</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Marks table */}
+        <div className="mt-8">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Marks breakdown</h2>
+          <table className="mt-3 w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="py-2 font-semibold">Category</th>
+                <th className="py-2 font-semibold">Entries</th>
+                <th className="py-2 text-right font-semibold">Average</th>
+                <th className="py-2 text-right font-semibold">Weighted</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cats.map((c) => {
+                const cEntries = entries.filter((e) => e.category === c.key);
+                const totalScore = cEntries.reduce((s, e) => s + Number(e.score), 0);
+                const totalPossible = cEntries.reduce((s, e) => s + Number(e.total_possible), 0);
+                const avg = totalPossible > 0 ? (totalScore / totalPossible) * 100 : null;
+                return (
+                  <tr key={c.key} className="border-b align-top">
+                    <td className="py-3 font-medium">
+                      {c.label}
+                      <div className="text-xs text-muted-foreground font-normal">weight {c.weight}</div>
+                    </td>
+                    <td className="py-3 text-xs text-muted-foreground">
+                      {cEntries.length === 0 ? (
+                        <em>No entries</em>
+                      ) : (
+                        <ul className="space-y-0.5">
+                          {cEntries.map((e) => (
+                            <li key={e.id}>
+                              {e.score} / {e.total_possible}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                    <td className="py-3 text-right tabular-nums">
+                      {avg != null ? avg.toFixed(1) + "%" : "—"}
+                    </td>
+                    <td className="py-3 text-right tabular-nums font-medium">
+                      {c.converted.toFixed(2)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          <div className="mt-6 grid sm:grid-cols-2 gap-3">
+            <div className="border rounded-lg p-4">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">CA Total / 100</div>
+              <div className="text-2xl font-bold mt-1 tabular-nums">{result.ca_total.toFixed(2)}</div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                CA converted ({settings.ca_percentage}%): <strong>{result.ca_converted.toFixed(2)}</strong>
+              </div>
+            </div>
+            <div className="border rounded-lg p-4">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">Exam / 100</div>
+              <div className="text-2xl font-bold mt-1 tabular-nums">
+                {examScore != null ? examScore.toFixed(1) : "—"}
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                Exam converted ({settings.exam_percentage}%): <strong>{result.exam_converted.toFixed(2)}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={
+              "mt-5 rounded-lg p-5 flex items-center justify-between " +
+              gradeColorClass(result.final_grade)
+            }
+          >
+            <div>
+              <div className="text-xs uppercase tracking-wider opacity-80">Final Grade</div>
+              <div className="text-xs opacity-80 mt-0.5">out of 100</div>
+            </div>
+            <div className="text-4xl font-bold tabular-nums">{result.final_grade.toFixed(1)}</div>
+          </div>
+        </div>
+
+        {/* Remarks */}
+        <div className="mt-8">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Teacher remarks</h3>
+          <textarea
+            className="no-print mt-2 w-full border rounded-md p-3 text-sm min-h-[80px]"
+            value={remarks}
+            onChange={(e) => setRemarks(e.target.value)}
+            placeholder="Add a short comment for the student or parent…"
+          />
+          <div className="hidden print:block mt-2 border-t pt-3 text-sm whitespace-pre-wrap min-h-[60px]">
+            {remarks}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="mt-10 pt-5 border-t text-xs text-muted-foreground flex items-center justify-between">
+          <span>Generated by MarkBook · {new Date().toLocaleDateString()}</span>
+          <span>{profile.full_name}</span>
+        </div>
+      </div>
+
+      <Sonner />
+    </div>
+  );
+}

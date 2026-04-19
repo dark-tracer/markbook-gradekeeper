@@ -1,0 +1,588 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Protected } from "@/components/Protected";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { InlineEdit } from "@/components/InlineEdit";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { toast } from "sonner";
+import {
+  Plus,
+  Search,
+  Trash2,
+  ArrowLeft,
+  Pencil,
+  X,
+  FileText,
+  Calculator,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { MarksDialog } from "@/components/MarksDialog";
+import { DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
+
+export const Route = createFileRoute("/class/$classId")({
+  component: () => (
+    <Protected>
+      <ClassDetailPage />
+    </Protected>
+  ),
+});
+
+type Klass = { id: string; name: string };
+type Subject = { id: string; subject_name: string };
+type Student = { id: string; name: string };
+type Result = { student_id: string; subject_id: string | null; final_grade: number };
+
+type Sort = "az" | "za" | "high" | "low";
+
+const SORT_LABELS: Record<Sort, string> = {
+  az: "A → Z",
+  za: "Z → A",
+  high: "Grade ↓",
+  low: "Grade ↑",
+};
+
+function ClassDetailPage() {
+  const { user, profile } = useAuth();
+  const navigate = useNavigate();
+  const { classId } = Route.useParams();
+
+  const [klass, setKlass] = useState<Klass | null>(null);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [activeSubject, setActiveSubject] = useState<string | null>(null);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [results, setResults] = useState<Result[]>([]);
+  const [settings, setSettings] = useState<GradingSettings>(DEFAULT_SETTINGS);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<Sort>("az");
+
+  // Dialogs
+  const [addStudentOpen, setAddStudentOpen] = useState(false);
+  const [addStudentText, setAddStudentText] = useState("");
+  const [addSubjectOpen, setAddSubjectOpen] = useState(false);
+  const [newSubject, setNewSubject] = useState("");
+  const [confirmDeleteStudent, setConfirmDeleteStudent] = useState<Student | null>(null);
+  const [confirmDeleteSubject, setConfirmDeleteSubject] = useState<Subject | null>(null);
+  const [marksFor, setMarksFor] = useState<Student | null>(null);
+
+  const isClassTeacher = profile?.role === "class_teacher";
+
+  const loadAll = async () => {
+    setLoading(true);
+    const [{ data: c }, { data: subs }, { data: studs }, { data: res }, { data: sett }] = await Promise.all([
+      supabase.from("classes").select("id,name").eq("id", classId).maybeSingle(),
+      supabase.from("class_subjects").select("id,subject_name").eq("class_id", classId).order("created_at"),
+      supabase.from("students").select("id,name").eq("class_id", classId).order("name"),
+      supabase
+        .from("calculated_results")
+        .select("student_id,subject_id,final_grade")
+        .in("student_id", []), // placeholder, refetch below
+      supabase.from("settings").select("*").eq("user_id", user!.id).maybeSingle(),
+    ]);
+    setKlass(c as Klass | null);
+    setSubjects(subs ?? []);
+    setStudents(studs ?? []);
+    if (sett) {
+      setSettings({
+        classwork_weight: Number(sett.classwork_weight),
+        classtest_weight: Number(sett.classtest_weight),
+        homework_weight: Number(sett.homework_weight),
+        ca_percentage: Number(sett.ca_percentage),
+        exam_percentage: Number(sett.exam_percentage),
+      });
+    }
+    // Load results properly
+    if ((studs ?? []).length > 0) {
+      const ids = (studs as Student[]).map((s) => s.id);
+      const { data: realRes } = await supabase
+        .from("calculated_results")
+        .select("student_id,subject_id,final_grade")
+        .in("student_id", ids);
+      setResults((realRes as Result[]) ?? []);
+    } else {
+      setResults([]);
+    }
+
+    if (isClassTeacher) {
+      if ((subs ?? []).length > 0 && !activeSubject) {
+        setActiveSubject(subs![0].id);
+      }
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    void loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classId, user?.id]);
+
+  // ---- CLASS rename ----
+  const renameClass = async (name: string) => {
+    const { error } = await supabase.from("classes").update({ name }).eq("id", classId);
+    if (error) {
+      toast.error(error.message);
+      throw error;
+    }
+    toast.success("Class renamed");
+    setKlass((k) => (k ? { ...k, name } : k));
+  };
+
+  // ---- SUBJECTS ----
+  const addSubject = async () => {
+    const name = newSubject.trim();
+    if (!name) return toast.error("Enter a subject name");
+    const { data, error } = await supabase
+      .from("class_subjects")
+      .insert({ class_id: classId, subject_name: name })
+      .select("id,subject_name")
+      .single();
+    if (error) return toast.error(error.message);
+    toast.success("Subject added");
+    setSubjects((s) => [...s, data]);
+    setActiveSubject(data.id);
+    setNewSubject("");
+    setAddSubjectOpen(false);
+  };
+  const renameSubject = async (id: string, subject_name: string) => {
+    const { error } = await supabase.from("class_subjects").update({ subject_name }).eq("id", id);
+    if (error) {
+      toast.error(error.message);
+      throw error;
+    }
+    toast.success("Subject renamed");
+    setSubjects((s) => s.map((x) => (x.id === id ? { ...x, subject_name } : x)));
+  };
+  const deleteSubject = async () => {
+    if (!confirmDeleteSubject) return;
+    const { error } = await supabase
+      .from("class_subjects")
+      .delete()
+      .eq("id", confirmDeleteSubject.id);
+    if (error) return toast.error(error.message);
+    toast.success("Subject deleted");
+    const remaining = subjects.filter((s) => s.id !== confirmDeleteSubject.id);
+    setSubjects(remaining);
+    if (activeSubject === confirmDeleteSubject.id)
+      setActiveSubject(remaining[0]?.id ?? null);
+    setConfirmDeleteSubject(null);
+    void loadAll();
+  };
+
+  // ---- STUDENTS ----
+  const addStudents = async () => {
+    const lines = addStudentText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return toast.error("Enter at least one name");
+    const tooLong = lines.find((l) => l.length > 60);
+    if (tooLong) return toast.error("Each name must be 60 characters or fewer");
+    const { error } = await supabase
+      .from("students")
+      .insert(lines.map((name) => ({ class_id: classId, name })));
+    if (error) return toast.error(error.message);
+    toast.success(`${lines.length} student${lines.length === 1 ? "" : "s"} added`);
+    setAddStudentOpen(false);
+    setAddStudentText("");
+    void loadAll();
+  };
+  const renameStudent = async (id: string, name: string) => {
+    const { error } = await supabase.from("students").update({ name }).eq("id", id);
+    if (error) {
+      toast.error(error.message);
+      throw error;
+    }
+    toast.success("Student renamed");
+    setStudents((s) => s.map((x) => (x.id === id ? { ...x, name } : x)));
+  };
+  const deleteStudent = async () => {
+    if (!confirmDeleteStudent) return;
+    const { error } = await supabase.from("students").delete().eq("id", confirmDeleteStudent.id);
+    if (error) return toast.error(error.message);
+    toast.success("Student removed");
+    setConfirmDeleteStudent(null);
+    void loadAll();
+  };
+
+  // ---- Filtering / sorting ----
+  const subjectScope = isClassTeacher ? activeSubject : null;
+  const gradeFor = (sid: string): number | null => {
+    const r = results.find(
+      (x) => x.student_id === sid && (subjectScope ? x.subject_id === subjectScope : x.subject_id === null),
+    );
+    return r ? Number(r.final_grade) : null;
+  };
+
+  const visible = useMemo(() => {
+    let arr = students.filter((s) => s.name.toLowerCase().includes(search.toLowerCase().trim()));
+    arr = [...arr].sort((a, b) => {
+      if (sort === "az") return a.name.localeCompare(b.name);
+      if (sort === "za") return b.name.localeCompare(a.name);
+      const ga = gradeFor(a.id);
+      const gb = gradeFor(b.id);
+      if (ga == null && gb == null) return a.name.localeCompare(b.name);
+      if (ga == null) return 1;
+      if (gb == null) return -1;
+      return sort === "high" ? gb - ga : ga - gb;
+    });
+    return arr;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [students, search, sort, results, subjectScope]);
+
+  const noSubjectsYet = isClassTeacher && subjects.length === 0;
+
+  return (
+    <>
+      <Link
+        to="/dashboard"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" /> Back to classes
+      </Link>
+
+      <div className="mt-3 flex items-end justify-between gap-4 flex-wrap">
+        <div className="min-w-0">
+          {klass && (
+            <InlineEdit
+              value={klass.name}
+              onSave={renameClass}
+              className="text-3xl font-bold"
+            />
+          )}
+          <p className="text-muted-foreground mt-1">
+            {students.length} student{students.length === 1 ? "" : "s"}
+            {isClassTeacher && subjects.length > 0 && ` · ${subjects.length} subject${subjects.length === 1 ? "" : "s"}`}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {isClassTeacher && (
+            <Button variant="outline" onClick={() => setAddSubjectOpen(true)}>
+              <Plus className="h-4 w-4 mr-1.5" /> Subject
+            </Button>
+          )}
+          <Button onClick={() => setAddStudentOpen(true)}>
+            <Plus className="h-4 w-4 mr-1.5" /> Students
+          </Button>
+        </div>
+      </div>
+
+      {/* Subject tabs (class teacher only) */}
+      {isClassTeacher && subjects.length > 0 && (
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          {subjects.map((s) => (
+            <SubjectTab
+              key={s.id}
+              subject={s}
+              active={activeSubject === s.id}
+              onClick={() => setActiveSubject(s.id)}
+              onRename={(name) => renameSubject(s.id, name)}
+              onDelete={() => setConfirmDeleteSubject(s)}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Sort + search */}
+      <div className="mt-6 flex items-center gap-3 flex-wrap">
+        <div className="relative flex-1 min-w-[200px] max-w-xs">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search students…"
+            className="pl-9"
+          />
+        </div>
+        <div className="inline-flex rounded-md border bg-card p-1 gap-1">
+          {(Object.keys(SORT_LABELS) as Sort[]).map((s) => (
+            <button
+              key={s}
+              onClick={() => setSort(s)}
+              className={
+                "px-3 py-1.5 text-xs font-medium rounded transition " +
+                (sort === s
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted")
+              }
+            >
+              {SORT_LABELS[s]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Students list */}
+      <div className="mt-6">
+        {loading ? (
+          <div className="text-muted-foreground">Loading…</div>
+        ) : noSubjectsYet ? (
+          <Card className="p-10 text-center border-dashed">
+            <h3 className="font-semibold">Add a subject first</h3>
+            <p className="text-sm text-muted-foreground mt-1">
+              As a Class Teacher, marks are recorded per subject. Add at least one subject to get started.
+            </p>
+            <Button className="mt-4" onClick={() => setAddSubjectOpen(true)}>
+              <Plus className="h-4 w-4 mr-1.5" /> Add subject
+            </Button>
+          </Card>
+        ) : students.length === 0 ? (
+          <Card className="p-10 text-center border-dashed">
+            <h3 className="font-semibold">No students yet</h3>
+            <p className="text-sm text-muted-foreground mt-1">
+              Add students one at a time or paste a list.
+            </p>
+            <Button className="mt-4" onClick={() => setAddStudentOpen(true)}>
+              <Plus className="h-4 w-4 mr-1.5" /> Add students
+            </Button>
+          </Card>
+        ) : visible.length === 0 ? (
+          <div className="text-center text-muted-foreground py-10">No matches.</div>
+        ) : (
+          <Card className="overflow-hidden">
+            <ul className="divide-y">
+              {visible.map((s) => {
+                const g = gradeFor(s.id);
+                return (
+                  <li
+                    key={s.id}
+                    className="flex items-center gap-4 px-4 py-3 hover:bg-muted/40 transition group"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <InlineEdit value={s.name} onSave={(v) => renameStudent(s.id, v)} />
+                    </div>
+                    <div
+                      className={
+                        "px-2.5 py-1 rounded text-sm font-semibold tabular-nums min-w-[64px] text-center " +
+                        gradeColorClass(g)
+                      }
+                    >
+                      {g != null ? g.toFixed(1) : "—"}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setMarksFor(s)}
+                      disabled={isClassTeacher && !activeSubject}
+                    >
+                      <Calculator className="h-3.5 w-3.5 mr-1" /> Marks
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        navigate({
+                          to: "/summary/$studentId",
+                          params: { studentId: s.id },
+                          search: { subject: subjectScope ?? undefined } as any,
+                        })
+                      }
+                    >
+                      <FileText className="h-3.5 w-3.5 mr-1" /> Summary
+                    </Button>
+                    <button
+                      onClick={() => setConfirmDeleteStudent(s)}
+                      className="opacity-0 group-hover:opacity-100 transition rounded p-1.5 hover:bg-destructive/10 text-destructive"
+                      aria-label="Delete student"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        )}
+      </div>
+
+      {/* Add students */}
+      <Dialog open={addStudentOpen} onOpenChange={setAddStudentOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add students</DialogTitle>
+            <DialogDescription>One name per line. Paste a full list.</DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={addStudentText}
+            onChange={(e) => setAddStudentText(e.target.value)}
+            placeholder={"Adaeze Okeke\nKwame Mensah\nLina Nakamura"}
+            rows={8}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddStudentOpen(false)}>Cancel</Button>
+            <Button onClick={addStudents}>Add</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add subject */}
+      <Dialog open={addSubjectOpen} onOpenChange={setAddSubjectOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add subject</DialogTitle>
+            <DialogDescription>e.g. Mathematics, English, Science.</DialogDescription>
+          </DialogHeader>
+          <Input
+            value={newSubject}
+            onChange={(e) => setNewSubject(e.target.value)}
+            placeholder="Mathematics"
+            maxLength={60}
+            autoFocus
+            onKeyDown={(e) => e.key === "Enter" && addSubject()}
+          />
+          <div className="flex flex-wrap gap-2 mt-1">
+            {["Mathematics", "English Language", "Science", "Computing", "French", "Creative Arts"].map(
+              (q) => (
+                <button
+                  key={q}
+                  onClick={() => setNewSubject(q)}
+                  className="text-xs px-2 py-1 rounded border bg-muted/40 hover:bg-muted"
+                >
+                  {q}
+                </button>
+              ),
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddSubjectOpen(false)}>Cancel</Button>
+            <Button onClick={addSubject}>Add subject</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!confirmDeleteStudent}
+        onOpenChange={(o) => !o && setConfirmDeleteStudent(null)}
+        title={`Remove ${confirmDeleteStudent?.name ?? "student"}?`}
+        description="All recorded marks for this student will be deleted."
+        onConfirm={() => { void deleteStudent(); }}
+      />
+      <ConfirmDialog
+        open={!!confirmDeleteSubject}
+        onOpenChange={(o) => !o && setConfirmDeleteSubject(null)}
+        title={`Delete ${confirmDeleteSubject?.subject_name ?? "subject"}?`}
+        description="All marks recorded under this subject for every student in the class will be deleted."
+        onConfirm={() => { void deleteSubject(); }}
+      />
+
+      {marksFor && (
+        <MarksDialog
+          open={!!marksFor}
+          onClose={() => setMarksFor(null)}
+          studentId={marksFor.id}
+          studentName={marksFor.name}
+          subjectId={subjectScope}
+          settings={settings}
+          onCalculated={() => loadAll()}
+        />
+      )}
+    </>
+  );
+}
+
+function SubjectTab({
+  subject,
+  active,
+  onClick,
+  onRename,
+  onDelete,
+}: {
+  subject: Subject;
+  active: boolean;
+  onClick: () => void;
+  onRename: (name: string) => Promise<void>;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(subject.subject_name);
+
+  const save = async () => {
+    const trimmed = draft.trim();
+    if (!trimmed) return toast.error("Subject name cannot be empty");
+    if (trimmed === subject.subject_name) {
+      setEditing(false);
+      return;
+    }
+    try {
+      await onRename(trimmed);
+      setEditing(false);
+    } catch {
+      // toast handled
+    }
+  };
+
+  if (editing) {
+    return (
+      <div className="inline-flex items-center gap-1 bg-card border rounded-md px-2 py-1">
+        <Input
+          autoFocus
+          value={draft}
+          maxLength={60}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") save();
+            if (e.key === "Escape") setEditing(false);
+          }}
+          className="h-7 w-40"
+        />
+        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={save}>✓</Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(false)}>
+          <X className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={
+        "group inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm transition cursor-pointer " +
+        (active
+          ? "bg-primary text-primary-foreground border-primary shadow-sm"
+          : "bg-card hover:bg-muted")
+      }
+      onClick={onClick}
+    >
+      <span className="font-medium">{subject.subject_name}</span>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          setEditing(true);
+        }}
+        className={
+          "rounded p-0.5 transition " +
+          (active ? "hover:bg-white/20" : "opacity-0 group-hover:opacity-100 hover:bg-muted-foreground/10")
+        }
+        aria-label="Rename subject"
+      >
+        <Pencil className="h-3 w-3" />
+      </button>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete();
+        }}
+        className={
+          "rounded p-0.5 transition " +
+          (active ? "hover:bg-white/20" : "opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive")
+        }
+        aria-label="Delete subject"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </div>
+  );
+}
