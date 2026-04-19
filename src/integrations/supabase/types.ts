@@ -14,16 +14,334 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      calculated_results: {
+        Row: {
+          ca_converted: number
+          ca_total: number
+          calculated_at: string
+          classtest_converted: number
+          classwork_converted: number
+          exam_converted: number
+          final_grade: number
+          homework_converted: number
+          id: string
+          student_id: string
+          subject_id: string | null
+        }
+        Insert: {
+          ca_converted?: number
+          ca_total?: number
+          calculated_at?: string
+          classtest_converted?: number
+          classwork_converted?: number
+          exam_converted?: number
+          final_grade?: number
+          homework_converted?: number
+          id?: string
+          student_id: string
+          subject_id?: string | null
+        }
+        Update: {
+          ca_converted?: number
+          ca_total?: number
+          calculated_at?: string
+          classtest_converted?: number
+          classwork_converted?: number
+          exam_converted?: number
+          final_grade?: number
+          homework_converted?: number
+          id?: string
+          student_id?: string
+          subject_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calculated_results_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calculated_results_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "class_subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_subjects: {
+        Row: {
+          class_id: string
+          created_at: string
+          id: string
+          subject_name: string
+          updated_at: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          id?: string
+          subject_name: string
+          updated_at?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          id?: string
+          subject_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_subjects_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      exam_scores: {
+        Row: {
+          created_at: string
+          id: string
+          score: number
+          student_id: string
+          subject_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          score: number
+          student_id: string
+          subject_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          score?: number
+          student_id?: string
+          subject_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_scores_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_scores_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "class_subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      onboarding_completed: {
+        Row: {
+          completed_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          full_name: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          subject_name: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          full_name: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          subject_name?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          full_name?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          subject_name?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      score_entries: {
+        Row: {
+          category: Database["public"]["Enums"]["score_category"]
+          created_at: string
+          id: string
+          score: number
+          student_id: string
+          subject_id: string | null
+          total_possible: number
+        }
+        Insert: {
+          category: Database["public"]["Enums"]["score_category"]
+          created_at?: string
+          id?: string
+          score: number
+          student_id: string
+          subject_id?: string | null
+          total_possible: number
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["score_category"]
+          created_at?: string
+          id?: string
+          score?: number
+          student_id?: string
+          subject_id?: string | null
+          total_possible?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "score_entries_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "score_entries_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "class_subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      settings: {
+        Row: {
+          ca_percentage: number
+          classtest_weight: number
+          classwork_weight: number
+          exam_percentage: number
+          homework_weight: number
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ca_percentage?: number
+          classtest_weight?: number
+          classwork_weight?: number
+          exam_percentage?: number
+          homework_weight?: number
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ca_percentage?: number
+          classtest_weight?: number
+          classwork_weight?: number
+          exam_percentage?: number
+          homework_weight?: number
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      students: {
+        Row: {
+          class_id: string
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "students_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_user_role: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["app_role"]
+      }
+      owns_class: { Args: { _class_id: string }; Returns: boolean }
+      owns_student: { Args: { _student_id: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "class_teacher" | "subject_teacher"
+      score_category: "classwork" | "class_test" | "homework"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +468,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["class_teacher", "subject_teacher"],
+      score_category: ["classwork", "class_test", "homework"],
+    },
   },
 } as const
