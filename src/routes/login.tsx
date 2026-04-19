@@ -1,0 +1,175 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Logo } from "@/components/Logo";
+import { Sonner } from "@/components/Sonner";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/login")({
+  component: LoginPage,
+});
+
+function LoginPage() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!loading && user) navigate({ to: "/" });
+  }, [user, loading, navigate]);
+
+  const handle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      if (mode === "signup") {
+        if (!fullName.trim()) {
+          toast.error("Please enter your full name");
+          setBusy(false);
+          return;
+        }
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/`,
+            data: { full_name: fullName.trim() },
+          },
+        });
+        if (error) throw error;
+        toast.success("Account created — you're signed in!");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        toast.success("Welcome back!");
+      }
+    } catch (err: any) {
+      toast.error(err.message ?? "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen grid md:grid-cols-2">
+      {/* Left: brand panel */}
+      <div className="hidden md:flex flex-col justify-between bg-sidebar text-sidebar-foreground p-10 relative overflow-hidden">
+        <div className="flex items-center gap-3">
+          <Logo size={40} />
+          <div>
+            <div className="text-2xl font-bold">MarkBook</div>
+            <div className="text-sm text-sidebar-muted">Every mark, perfectly recorded.</div>
+          </div>
+        </div>
+        <div className="relative z-10">
+          <h1 className="text-4xl font-bold leading-tight">
+            Smart grading for<br />real classrooms.
+          </h1>
+          <p className="mt-4 text-sidebar-muted max-w-sm">
+            Track classwork, homework, tests and exams. Weighted averages calculated automatically with
+            the grading scheme you set.
+          </p>
+        </div>
+        <div className="text-xs text-sidebar-muted">v1.0.0 · Built with React + Lovable Cloud</div>
+        <div className="absolute -right-24 -bottom-24 w-96 h-96 rounded-full bg-primary/30 blur-3xl" />
+      </div>
+
+      {/* Right: form */}
+      <div className="flex flex-col justify-center p-6 sm:p-12 bg-background">
+        <div className="md:hidden flex items-center gap-2 mb-8">
+          <Logo size={32} />
+          <div className="font-bold text-lg">MarkBook</div>
+        </div>
+        <div className="max-w-sm w-full mx-auto">
+          <h2 className="text-2xl font-bold">
+            {mode === "signin" ? "Sign in to MarkBook" : "Create your account"}
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            {mode === "signin"
+              ? "Welcome back, teacher."
+              : "Set up your account in seconds."}
+          </p>
+
+          <form onSubmit={handle} className="mt-8 space-y-4">
+            {mode === "signup" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Full name</Label>
+                <Input
+                  id="name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Ada Lovelace"
+                  maxLength={80}
+                  required
+                />
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@school.edu"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                minLength={6}
+                required
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+            </Button>
+          </form>
+
+          <div className="mt-6 text-sm text-center text-muted-foreground">
+            {mode === "signin" ? (
+              <>
+                New to MarkBook?{" "}
+                <button
+                  className="text-primary font-medium hover:underline"
+                  onClick={() => setMode("signup")}
+                >
+                  Create an account
+                </button>
+              </>
+            ) : (
+              <>
+                Already have an account?{" "}
+                <button
+                  className="text-primary font-medium hover:underline"
+                  onClick={() => setMode("signin")}
+                >
+                  Sign in
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="mt-8 text-xs text-center text-muted-foreground">
+            <Link to="/about" className="hover:underline">About MarkBook</Link>
+          </div>
+        </div>
+      </div>
+      <Sonner />
+    </div>
+  );
+}
