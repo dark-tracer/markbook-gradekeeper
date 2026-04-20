@@ -267,6 +267,7 @@ export type Database = {
           ca_percentage: number
           classtest_weight: number
           classwork_weight: number
+          display_mode: string
           exam_percentage: number
           homework_weight: number
           id: string
@@ -277,6 +278,7 @@ export type Database = {
           ca_percentage?: number
           classtest_weight?: number
           classwork_weight?: number
+          display_mode?: string
           exam_percentage?: number
           homework_weight?: number
           id?: string
@@ -287,6 +289,7 @@ export type Database = {
           ca_percentage?: number
           classtest_weight?: number
           classwork_weight?: number
+          display_mode?: string
           exam_percentage?: number
           homework_weight?: number
           id?: string
