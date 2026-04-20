@@ -15,6 +15,7 @@ const NAV = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { profile, signOut } = useAuth();
+  const { mode, toggle } = useTheme();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -23,6 +24,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     await signOut();
     navigate({ to: "/login" });
   };
+
+  const ThemeToggle = (
+    <button
+      onClick={toggle}
+      aria-label={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      title={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-muted transition shadow-sm"
+    >
+      {mode === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
+  );
 
   const SidebarContent = (
     <div className="flex h-full flex-col">
