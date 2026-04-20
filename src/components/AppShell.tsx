@@ -101,14 +101,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Logo size={26} />
           <span className="font-bold">MarkBook</span>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setMobileOpen((v) => !v)}
-          className="text-sidebar-foreground hover:bg-white/10"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </Button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={toggle}
+            aria-label={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-sidebar-foreground hover:bg-white/10 transition"
+          >
+            {mode === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setMobileOpen((v) => !v)}
+            className="text-sidebar-foreground hover:bg-white/10"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </Button>
+        </div>
       </div>
 
       {/* Mobile drawer */}
@@ -123,6 +132,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="hidden md:flex fixed inset-y-0 left-0 w-64 bg-sidebar border-r border-sidebar-border no-print">
         {SidebarContent}
       </aside>
+
+      {/* Desktop floating theme toggle */}
+      <div className="hidden md:flex fixed top-4 right-4 z-30 no-print">
+        {ThemeToggle}
+      </div>
 
       <main className="md:pl-64 print-area">
         <div className="px-4 sm:px-8 py-6 sm:py-10 max-w-7xl mx-auto">{children}</div>
