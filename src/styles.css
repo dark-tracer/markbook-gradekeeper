@@ -95,9 +95,61 @@
   --sidebar-border: oklch(0.32 0.05 263);
 }
 
+/*
+ * Dark mode tokens
+ * Page bg: deep navy (#0F172A approx), cards (#1E293B approx).
+ * Sidebar slightly darker than main content.
+ */
+.dark {
+  --background: oklch(0.205 0.035 263);     /* ~ #0F172A */
+  --foreground: oklch(0.98 0.005 250);      /* white */
+
+  --card: oklch(0.265 0.035 263);           /* ~ #1E293B */
+  --card-foreground: oklch(0.98 0.005 250);
+
+  --popover: oklch(0.265 0.035 263);
+  --popover-foreground: oklch(0.98 0.005 250);
+
+  --primary: oklch(0.62 0.205 263.5);       /* keep #2563EB-ish, slight lift for legibility */
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-soft: oklch(0.32 0.07 263.5);
+
+  --secondary: oklch(0.3 0.03 263);
+  --secondary-foreground: oklch(0.96 0.005 250);
+
+  --muted: oklch(0.3 0.03 263);
+  --muted-foreground: oklch(0.75 0.02 250);
+
+  --accent: oklch(0.34 0.07 263.5);
+  --accent-foreground: oklch(0.95 0.02 263);
+
+  --destructive: oklch(0.62 0.22 27);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --success: oklch(0.7 0.17 150);
+  --success-foreground: oklch(0.12 0.04 150);
+
+  --warning: oklch(0.82 0.17 75);
+  --warning-foreground: oklch(0.18 0.05 75);
+
+  --border: oklch(0.34 0.03 263);
+  --input: oklch(0.34 0.03 263);
+  --ring: oklch(0.62 0.205 263.5);
+
+  /* Sidebar darker than the main content area */
+  --sidebar: oklch(0.165 0.03 263);
+  --sidebar-foreground: oklch(0.96 0.005 250);
+  --sidebar-muted: oklch(0.7 0.025 250);
+  --sidebar-active: oklch(0.62 0.205 263.5);
+  --sidebar-border: oklch(0.28 0.035 263);
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
+  }
+  html, body {
+    transition: background-color 200ms ease, color 200ms ease;
   }
   body {
     background-color: var(--color-background);
@@ -105,12 +157,17 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  /* Smooth transition on common surfaces when toggling theme */
+  body, .bg-background, .bg-card, .bg-sidebar, .bg-muted, .bg-popover, .bg-secondary,
+  input, textarea, select, button {
+    transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+  }
   h1, h2, h3, h4, h5 {
     letter-spacing: -0.01em;
   }
 }
 
-/* Grade colors */
+/* Grade colors - light mode */
 .grade-high {
   background-color: oklch(0.95 0.08 150);
   color: oklch(0.35 0.16 150);
@@ -122,6 +179,20 @@
 .grade-low {
   background-color: oklch(0.95 0.08 27);
   color: oklch(0.45 0.2 27);
+}
+
+/* Grade colors - dark mode (richer surfaces, light text) */
+.dark .grade-high {
+  background-color: oklch(0.32 0.12 150);
+  color: oklch(0.92 0.12 150);
+}
+.dark .grade-mid {
+  background-color: oklch(0.36 0.14 75);
+  color: oklch(0.94 0.14 85);
+}
+.dark .grade-low {
+  background-color: oklch(0.36 0.16 27);
+  color: oklch(0.94 0.14 27);
 }
 
 /* Class summary table (screen + print) */
@@ -143,6 +214,9 @@
   font-size: 12px;
   color: var(--color-foreground);
 }
+.dark .class-summary-table thead th {
+  background: oklch(0.3 0.03 263);
+}
 .class-summary-table .th-sub {
   font-size: 10px;
   font-weight: 400;
@@ -151,6 +225,9 @@
 }
 .class-summary-table tbody tr:nth-child(even) td {
   background: oklch(0.985 0.005 240);
+}
+.dark .class-summary-table tbody tr:nth-child(even) td {
+  background: oklch(0.245 0.035 263);
 }
 .class-summary-table .final-cell {
   font-weight: 700;
@@ -171,9 +248,25 @@
   background: oklch(0.92 0.01 250) !important;
   font-weight: 700;
 }
+.dark .class-summary-table tfoot .class-avg-row td {
+  background: oklch(0.32 0.035 263) !important;
+}
 
-/* Print styles */
+/* Print styles - ALWAYS print in light mode regardless of dark theme. */
 @media print {
+  /* Force light theme for print */
+  :root, .dark {
+    --background: #ffffff;
+    --foreground: #000000;
+    --card: #ffffff;
+    --card-foreground: #000000;
+    --muted-foreground: #444444;
+    --border: #888888;
+  }
+  html, body, .print-area, .bg-card, .bg-background, .bg-muted, .bg-muted\/30 {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
   .no-print, .no-print * {
     display: none !important;
   }
@@ -186,9 +279,11 @@
   }
   body {
     background: white !important;
+    color: black !important;
   }
   table, th, td {
     border-color: #666 !important;
+    color: black !important;
   }
   /* Class summary printed table */
   @page {
@@ -214,6 +309,7 @@
   }
   .class-summary-table thead th {
     background: #eee !important;
+    color: #000 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

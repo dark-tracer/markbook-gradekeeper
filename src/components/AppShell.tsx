@@ -1,8 +1,9 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
+import { useTheme } from "@/lib/theme";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
-import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X } from "lucide-react";
+import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Sonner } from "@/components/Sonner";
 
