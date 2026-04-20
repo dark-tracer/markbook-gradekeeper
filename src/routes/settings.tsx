@@ -2,14 +2,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Protected } from "@/components/Protected";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { useTheme } from "@/lib/theme";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { DEFAULT_SETTINGS, type Settings as GradingSettings } from "@/lib/grading";
-import { AlertCircle, RotateCcw } from "lucide-react";
+import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight } from "lucide-react";
 
 export const Route = createFileRoute("/settings")({
   component: () => (
@@ -19,11 +22,28 @@ export const Route = createFileRoute("/settings")({
   ),
 });
 
+type Role = "class_teacher" | "subject_teacher";
+
+const ROLE_LABEL: Record<Role, string> = {
+  class_teacher: "Class Teacher",
+  subject_teacher: "Subject Teacher",
+};
+
+const ROLE_DESC: Record<Role, string> = {
+  class_teacher:
+    "Oversee multiple subjects within each class. Add subjects, record marks per subject, and print summaries that include subject names.",
+  subject_teacher:
+    "Focus on a single stream of marks per student. No subject tabs — record one set of marks per student per class.",
+};
+
 function SettingsPage() {
-  const { user } = useAuth();
+  const { user, profile, setProfile } = useAuth();
+  const { mode, setMode } = useTheme();
   const [s, setS] = useState<GradingSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [confirmSwitch, setConfirmSwitch] = useState(false);
+  const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -93,18 +113,116 @@ function SettingsPage() {
     setBusy(false);
   };
 
+  const currentRole: Role = (profile?.role as Role) ?? "class_teacher";
+  const otherRole: Role = currentRole === "class_teacher" ? "subject_teacher" : "class_teacher";
+
+  const performSwitch = async () => {
+    if (!profile || !user) return;
+    setSwitching(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ role: otherRole, updated_at: new Date().toISOString() })
+      .eq("user_id", user.id);
+    setSwitching(false);
+    setConfirmSwitch(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setProfile({ ...profile, role: otherRole });
+    toast.success(`You are now signed in as a ${ROLE_LABEL[otherRole]}.`);
+  };
+
   if (loading) return <div className="text-muted-foreground">Loading…</div>;
 
   return (
     <>
       <div>
         <h1 className="text-3xl font-bold">Settings</h1>
-        <p className="text-muted-foreground mt-1">Adjust your grading scheme. These weights apply to all future calculations.</p>
+        <p className="text-muted-foreground mt-1">
+          Manage your role, display preferences, and grading scheme.
+        </p>
       </div>
 
-      <div className="mt-8 grid lg:grid-cols-2 gap-6">
+      {/* Role section */}
+      <Card className="mt-8 p-6">
+        <div className="flex items-start gap-3">
+          <div className="h-10 w-10 rounded-md bg-primary-soft text-primary flex items-center justify-center flex-shrink-0">
+            <UserCog className="h-5 w-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-semibold text-lg">Role</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Switch between Class Teacher and Subject Teacher at any time. Your classes,
+              students, and marks are never affected — only the dashboard view changes.
+            </p>
+
+            <div className="mt-5 grid sm:grid-cols-[1fr_auto] gap-4 items-center">
+              <div className="rounded-lg border bg-muted/40 p-4">
+                <div className="text-xs uppercase tracking-wider text-muted-foreground">
+                  Current role
+                </div>
+                <div className="mt-1 text-base font-semibold">{ROLE_LABEL[currentRole]}</div>
+                <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
+                  {ROLE_DESC[currentRole]}
+                </p>
+              </div>
+              <Button
+                onClick={() => setConfirmSwitch(true)}
+                variant="outline"
+                disabled={switching}
+                className="whitespace-nowrap"
+              >
+                <ArrowLeftRight className="h-4 w-4 mr-1.5" />
+                Switch to {ROLE_LABEL[otherRole]}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Display section */}
+      <Card className="mt-6 p-6">
+        <div className="flex items-start gap-3">
+          <div className="h-10 w-10 rounded-md bg-primary-soft text-primary flex items-center justify-center flex-shrink-0">
+            {mode === "dark" ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-semibold text-lg">Display</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Choose between light and dark mode. Your preference is saved across devices.
+            </p>
+
+            <div className="mt-5 flex items-center justify-between rounded-lg border bg-muted/40 p-4">
+              <div>
+                <div className="text-base font-medium">Dark mode</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {mode === "dark"
+                    ? "Dark mode is on. Easier on the eyes in low light."
+                    : "Light mode is on. The classic MarkBook look."}
+                </div>
+              </div>
+              <Switch
+                checked={mode === "dark"}
+                onCheckedChange={(v) => setMode(v ? "dark" : "light")}
+                aria-label="Toggle dark mode"
+              />
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Grading scheme */}
+      <div className="mt-8">
+        <h2 className="text-xl font-bold">Grading scheme</h2>
+        <p className="text-muted-foreground text-sm mt-1">
+          These weights apply to all future calculations.
+        </p>
+      </div>
+
+      <div className="mt-4 grid lg:grid-cols-2 gap-6">
         <Card className="p-6">
-          <h2 className="font-semibold text-lg">Continuous Assessment weights</h2>
+          <h3 className="font-semibold text-lg">Continuous Assessment weights</h3>
           <p className="text-sm text-muted-foreground mt-1">Must sum to 100.</p>
           <div className="mt-5 space-y-4">
             <Field label="Classwork weight" value={s.classwork_weight} onChange={update("classwork_weight")} />
@@ -118,7 +236,7 @@ function SettingsPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="font-semibold text-lg">Final grade split</h2>
+          <h3 className="font-semibold text-lg">Final grade split</h3>
           <p className="text-sm text-muted-foreground mt-1">Must sum to 100%.</p>
           <div className="mt-5 space-y-4">
             <Field label="CA percentage (%)" value={s.ca_percentage} onChange={update("ca_percentage")} />
@@ -150,6 +268,16 @@ function SettingsPage() {
           <RotateCcw className="h-4 w-4 mr-1.5" /> Reset to default
         </Button>
       </div>
+
+      <ConfirmDialog
+        open={confirmSwitch}
+        onOpenChange={setConfirmSwitch}
+        title={`Switch to ${ROLE_LABEL[otherRole]}?`}
+        description={`You are about to switch to ${ROLE_LABEL[otherRole]}. All your classes, students, and marks will remain exactly as they are. Only your dashboard view and available features will change. Do you want to continue?`}
+        confirmText={switching ? "Switching…" : "Confirm"}
+        destructive={false}
+        onConfirm={performSwitch}
+      />
     </>
   );
 }

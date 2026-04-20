@@ -1,5 +1,6 @@
 import { Outlet, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth";
+import { ThemeProvider } from "@/lib/theme";
 
 import appCss from "../styles.css?url";
 
@@ -32,6 +33,12 @@ export const Route = createRootRoute({
           encodeURIComponent(
             `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#2563EB'/><path d='M18 18h22a4 4 0 0 1 4 4v22H22a4 4 0 0 1-4-4V18Z' fill='white'/><circle cx='46' cy='46' r='11' fill='#16a34a' stroke='white' stroke-width='3'/><path d='M41.5 46.5l3.2 3.2 6-6.4' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>`,
           ),
+      },
+    ],
+    scripts: [
+      {
+        // Apply theme before paint to avoid flash
+        children: `(function(){try{var m=localStorage.getItem('markbook.display_mode');if(!m){m=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(m==='dark'){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}else{document.documentElement.style.colorScheme='light';}}catch(e){}})();`,
       },
     ],
   }),
@@ -70,7 +77,9 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   return (
     <AuthProvider>
-      <Outlet />
+      <ThemeProvider>
+        <Outlet />
+      </ThemeProvider>
     </AuthProvider>
   );
 }
