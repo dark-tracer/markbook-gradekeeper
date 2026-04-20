@@ -16,6 +16,7 @@ type AuthCtx = {
   profile: Profile | null;
   loading: boolean;
   refreshProfile: () => Promise<void>;
+  setProfile: (p: Profile | null) => void;
   signOut: () => Promise<void>;
 };
 
@@ -66,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, loading, refreshProfile, signOut }}>
+    <AuthContext.Provider value={{ user, session, profile, loading, refreshProfile, setProfile, signOut }}>
       {children}
     </AuthContext.Provider>
   );
