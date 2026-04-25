@@ -3,13 +3,14 @@ import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
-import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon } from "lucide-react";
+import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon, HelpCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Sonner } from "@/components/Sonner";
 
 const NAV = [
   { to: "/dashboard", label: "Classes", icon: LayoutGrid },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
+  { to: "/help", label: "Help & Guide", icon: HelpCircle },
   { to: "/about", label: "About", icon: Info },
 ] as const;
 
