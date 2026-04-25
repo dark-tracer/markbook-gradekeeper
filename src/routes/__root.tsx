@@ -22,6 +22,13 @@ export const Route = createRootRoute({
           "Smart grade management for teachers. Record marks, calculate weighted averages, and print clean student summaries.",
       },
       { property: "og:type", content: "website" },
+      { name: "twitter:title", content: "MarkBook — Every mark, perfectly recorded." },
+      { name: "description", content: "Track classwork, homework, tests and exams. Weighted averages calculated automatically with the grading scheme you set." },
+      { property: "og:description", content: "Track classwork, homework, tests and exams. Weighted averages calculated automatically with the grading scheme you set." },
+      { name: "twitter:description", content: "Track classwork, homework, tests and exams. Weighted averages calculated automatically with the grading scheme you set." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/330b862f-154d-4d18-ab1d-2f6eb9765b96/id-preview-a4b7ba29--d1504471-1bff-40db-bbb4-ed29f84add59.lovable.app-1776684682088.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/330b862f-154d-4d18-ab1d-2f6eb9765b96/id-preview-a4b7ba29--d1504471-1bff-40db-bbb4-ed29f84add59.lovable.app-1776684682088.png" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
