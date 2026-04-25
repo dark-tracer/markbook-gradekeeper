@@ -107,7 +107,7 @@ function AboutPage() {
           <Logo size={20} />
           <span className="font-semibold">MarkBook</span>
         </div>
-        <div className="mt-2">v1.0.0 · Built with React and Lovable Cloud</div>
+        
       </footer>
     </>
   );
