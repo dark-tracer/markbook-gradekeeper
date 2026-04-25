@@ -36,7 +36,7 @@ function LoginPage() {
           setBusy(false);
           return;
         }
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -45,7 +45,17 @@ function LoginPage() {
           },
         });
         if (error) throw error;
-        toast.success("Account created — you're signed in!");
+        if (data.session) {
+          toast.success("Account created — you're signed in!");
+        } else {
+          toast.success("Check your email to verify your account", {
+            description: `We've sent a verification link to ${email}. Click the link in the email to activate your account before signing in.`,
+            duration: 8000,
+          });
+          setMode("signin");
+          setPassword("");
+          setFullName("");
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
