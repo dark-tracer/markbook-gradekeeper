@@ -643,6 +643,26 @@ function ClassDetailPage() {
         onConfirm={() => { void deleteSubject(); }}
       />
 
+      <ConfirmDialog
+        open={confirmCalcAll}
+        onOpenChange={setConfirmCalcAll}
+        title="Calculate grades for all students?"
+        description="This will calculate averages and final grades for all students in this class. Do you want to continue?"
+        confirmText={calculating ? "Calculating…" : "Confirm"}
+        destructive={false}
+        onConfirm={() => { void calculateAll(); }}
+      />
+
+      <ConfirmDialog
+        open={confirmResetAll}
+        onOpenChange={setConfirmResetAll}
+        title="Reset ALL scores in this class?"
+        description="Warning. This will permanently delete all scores and calculated results for every student in this class. This action cannot be undone. Are you sure you want to continue?"
+        confirmText={resetting ? "Resetting…" : "Confirm reset"}
+        destructive={true}
+        onConfirm={() => { void resetAllScores(); }}
+      />
+
       {marksFor && (
         <MarksDialog
           open={!!marksFor}
