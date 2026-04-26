@@ -257,7 +257,7 @@ function ClassSummaryPage() {
             </div>
           </div>
           <div className="text-right text-xs">
-            <div className="font-semibold text-sm">Term 1, 2025</div>
+            <div className="font-semibold text-sm">{termHeader}</div>
             <div className="text-muted-foreground">Class summary</div>
           </div>
         </div>
