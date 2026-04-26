@@ -59,6 +59,7 @@ function ClassSummaryPage() {
   const [settings, setSettings] = useState<GradingSettings>(DEFAULT_SETTINGS);
   const [rows, setRows] = useState<StudentRow[]>([]);
   const [remarks, setRemarks] = useState("");
+  const [term, setTerm] = useState<{ term_name: string; academic_year: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -66,7 +67,7 @@ function ClassSummaryPage() {
       setLoading(true);
 
       const [{ data: c }, { data: studs }, { data: sett }, subRes] = await Promise.all([
-        supabase.from("classes").select("name").eq("id", classId).maybeSingle(),
+        supabase.from("classes").select("name, term_id").eq("id", classId).maybeSingle(),
         supabase.from("students").select("id,name").eq("class_id", classId).order("name"),
         supabase.from("settings").select("*").eq("user_id", user.id).maybeSingle(),
         subjectId
@@ -76,6 +77,17 @@ function ClassSummaryPage() {
 
       setClassName(c?.name ?? "");
       setSubjectName((subRes?.data as { subject_name: string } | null)?.subject_name ?? null);
+
+      if (c?.term_id) {
+        const { data: t } = await supabase
+          .from("academic_terms")
+          .select("term_name, academic_year")
+          .eq("id", c.term_id)
+          .maybeSingle();
+        setTerm(t ?? null);
+      } else {
+        setTerm(null);
+      }
 
       const liveSettings: GradingSettings = sett
         ? {
