@@ -215,14 +215,38 @@ function DashboardPage() {
             <DialogTitle>Create new class</DialogTitle>
             <DialogDescription>Give your class a clear name.</DialogDescription>
           </DialogHeader>
-          <Input
-            autoFocus
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="e.g. Year 6 Blue"
-            maxLength={60}
-            onKeyDown={(e) => e.key === "Enter" && create()}
-          />
+          <div className="space-y-3">
+            <Input
+              autoFocus
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="e.g. Year 6 Blue"
+              maxLength={60}
+              onKeyDown={(e) => e.key === "Enter" && create()}
+            />
+            {terms.length === 0 ? (
+              <div className="text-sm rounded-md border border-warning/40 bg-warning/10 text-warning-foreground p-3">
+                You have no academic terms yet.{" "}
+                <Link to="/settings" className="underline font-medium">Go to Settings</Link> to
+                create one before creating a class.
+              </div>
+            ) : (
+              <div>
+                <label className="text-xs text-muted-foreground">Academic term</label>
+                <select
+                  value={selectedTerm}
+                  onChange={(e) => setSelectedTerm(e.target.value)}
+                  className="mt-1 w-full h-9 rounded-md border border-input bg-card px-2 text-sm"
+                >
+                  {terms.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.term_name}, {t.academic_year}{t.is_active ? " (active)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel
