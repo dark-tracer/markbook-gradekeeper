@@ -213,7 +213,8 @@ function SettingsPage() {
         </div>
       </Card>
 
-      {/* Grading scheme */}
+      {/* Terms section */}
+      <TermsSection />
       <div className="mt-8">
         <h2 className="text-xl font-bold">Grading scheme</h2>
         <p className="text-muted-foreground text-sm mt-1">
