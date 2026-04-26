@@ -35,6 +35,8 @@ type ClassRow = {
   student_count?: number;
 };
 
+type Term = { id: string; term_name: string; academic_year: string; is_active: boolean };
+
 function DashboardPage() {
   const { user, profile } = useAuth();
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -43,14 +45,23 @@ function DashboardPage() {
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ClassRow | null>(null);
+  const [terms, setTerms] = useState<Term[]>([]);
+  const [selectedTerm, setSelectedTerm] = useState<string>("");
 
   const load = async () => {
     if (!user) return;
     setLoading(true);
-    const { data, error } = await supabase
-      .from("classes")
-      .select("id, name, created_at, students(count)")
-      .order("created_at", { ascending: false });
+    const [{ data, error }, { data: termsData }] = await Promise.all([
+      supabase
+        .from("classes")
+        .select("id, name, created_at, students(count)")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("academic_terms")
+        .select("id, term_name, academic_year, is_active")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false }),
+    ]);
     if (error) toast.error(error.message);
     setClasses(
       (data ?? []).map((c: any) => ({
@@ -60,6 +71,12 @@ function DashboardPage() {
         student_count: c.students?.[0]?.count ?? 0,
       })),
     );
+    const ts = (termsData as Term[]) ?? [];
+    setTerms(ts);
+    const active = ts.find((t) => t.is_active);
+    if (active) setSelectedTerm(active.id);
+    else if (ts.length > 0) setSelectedTerm(ts[0].id);
+    else setSelectedTerm("");
     setLoading(false);
   };
 
@@ -78,8 +95,18 @@ function DashboardPage() {
       toast.error("Maximum 60 characters");
       return;
     }
+    if (terms.length === 0) {
+      toast.error("Create an academic term in Settings before creating a class.");
+      return;
+    }
+    if (!selectedTerm) {
+      toast.error("Select an academic term");
+      return;
+    }
     setBusy(true);
-    const { error } = await supabase.from("classes").insert({ user_id: user!.id, name });
+    const { error } = await supabase
+      .from("classes")
+      .insert({ user_id: user!.id, name, term_id: selectedTerm });
     setBusy(false);
     if (error) {
       toast.error(error.message);
