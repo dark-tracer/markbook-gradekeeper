@@ -318,46 +318,64 @@ function ClassSummaryPage() {
                   Final
                   <div className="th-sub">/ 100</div>
                 </th>
+                <th>
+                  Grade
+                  <div className="th-sub">BECE</div>
+                </th>
+                <th>
+                  Position
+                  <div className="th-sub">Class rank</div>
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-muted-foreground py-6">
+                  <td colSpan={11} className="text-center text-muted-foreground py-6">
                     No students in this class.
                   </td>
                 </tr>
               ) : (
-                rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="text-left font-medium">{r.name}</td>
-                    {r.hasResults ? (
-                      <>
-                        <td>{fmt(r.classwork, 2)}</td>
-                        <td>{fmt(r.classtest, 2)}</td>
-                        <td>{fmt(r.homework, 2)}</td>
-                        <td>{fmt(r.ca_total, 2)}</td>
-                        <td>{fmt(r.ca_converted, 2)}</td>
-                        <td>{fmt(r.exam_raw, 1)}</td>
-                        <td>{fmt(r.exam_converted, 2)}</td>
-                        <td className={"final-cell " + finalClass(r.final_grade)}>
-                          {fmt(r.final_grade, 1)}
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                      </>
-                    )}
-                  </tr>
-                ))
+                rows.map((r) => {
+                  const bg = r.hasResults ? beceGrade(r.final_grade) : null;
+                  const pos = positions.get(r.id);
+                  return (
+                    <tr key={r.id}>
+                      <td className="text-left font-medium">{r.name}</td>
+                      {r.hasResults ? (
+                        <>
+                          <td>{fmt(r.classwork, 2)}</td>
+                          <td>{fmt(r.classtest, 2)}</td>
+                          <td>{fmt(r.homework, 2)}</td>
+                          <td>{fmt(r.ca_total, 2)}</td>
+                          <td>{fmt(r.ca_converted, 2)}</td>
+                          <td>{fmt(r.exam_raw, 1)}</td>
+                          <td>{fmt(r.exam_converted, 2)}</td>
+                          <td className={"final-cell " + finalClass(r.final_grade)}>
+                            {fmt(r.final_grade, 1)}
+                          </td>
+                          <td className={"font-semibold " + beceColorClass(r.final_grade)}>
+                            {bg ? `Grade ${bg.grade}, ${bg.descriptor}` : "—"}
+                          </td>
+                          <td className="font-semibold">{pos ?? "—"}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                        </>
+                      )}
+                    </tr>
+                  );
+                })
               )}
             </tbody>
             {withResults.length > 0 && (
@@ -379,6 +397,12 @@ function ClassSummaryPage() {
                   >
                     {fmt(avgFinal, 1)}
                   </td>
+                  <td className={"font-semibold " + (avgFinal != null ? beceColorClass(avgFinal) : "")}>
+                    {avgFinal != null && beceGrade(avgFinal)
+                      ? `Grade ${beceGrade(avgFinal)!.grade}, ${beceGrade(avgFinal)!.descriptor}`
+                      : "—"}
+                  </td>
+                  <td></td>
                 </tr>
               </tfoot>
             )}
