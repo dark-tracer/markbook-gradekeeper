@@ -413,6 +413,37 @@ function ClassDetailPage() {
         </div>
       </div>
 
+      {/* Batch operations toolbar — separated visually */}
+      {students.length > 0 && (!isClassTeacher || activeSubject) && (
+        <div className="mt-4 flex items-center gap-3 flex-wrap rounded-md border bg-card/50 px-3 py-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Batch
+            {isClassTeacher && subjects.find((s) => s.id === activeSubject) && (
+              <> · {subjects.find((s) => s.id === activeSubject)?.subject_name}</>
+            )}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setConfirmCalcAll(true)}
+            disabled={calculating || resetting}
+          >
+            <Calculator className="h-4 w-4 mr-1.5" />
+            {calculating ? "Calculating…" : "Calculate All"}
+          </Button>
+          <div className="flex-1" />
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() => setConfirmResetAll(true)}
+            disabled={calculating || resetting}
+          >
+            <RefreshCw className="h-4 w-4 mr-1.5" />
+            {resetting ? "Resetting…" : "Reset All Scores"}
+          </Button>
+        </div>
+      )}
+
       {/* Subject tabs (class teacher only) */}
       {isClassTeacher && subjects.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-2">
