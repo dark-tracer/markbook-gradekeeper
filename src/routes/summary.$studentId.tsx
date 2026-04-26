@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
 import { Sonner } from "@/components/Sonner";
 import { Printer, ArrowLeft } from "lucide-react";
-import { calculateResult, gradeColorClass, type Settings as GradingSettings, DEFAULT_SETTINGS } from "@/lib/grading";
+import { calculateResult, gradeColorClass, beceGrade, beceColorClass, type Settings as GradingSettings, DEFAULT_SETTINGS } from "@/lib/grading";
 
 type SearchParams = { subject?: string };
 
