@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Link as RouterLink } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/dashboard")({
   component: () => (
