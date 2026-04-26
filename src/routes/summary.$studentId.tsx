@@ -135,7 +135,9 @@ function SummaryPage() {
             </div>
           </div>
           <div className="text-right text-sm">
-            <div className="font-semibold">Term 1, 2025</div>
+            <div className="font-semibold">
+              {term ? `${term.term_name}, ${term.academic_year}` : "Term: Not Set"}
+            </div>
             <div className="text-muted-foreground">Student summary</div>
           </div>
         </div>
