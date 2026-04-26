@@ -79,6 +79,10 @@ function ClassDetailPage() {
   const [confirmDeleteStudent, setConfirmDeleteStudent] = useState<Student | null>(null);
   const [confirmDeleteSubject, setConfirmDeleteSubject] = useState<Subject | null>(null);
   const [marksFor, setMarksFor] = useState<Student | null>(null);
+  const [confirmCalcAll, setConfirmCalcAll] = useState(false);
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [calculating, setCalculating] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const isClassTeacher = profile?.role === "class_teacher";
 
