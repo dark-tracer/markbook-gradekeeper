@@ -223,6 +223,122 @@ function ClassDetailPage() {
     void loadAll();
   };
 
+  // ---- BATCH operations (apply to current subject scope) ----
+  const calculateAll = async () => {
+    if (students.length === 0) {
+      toast.error("No students in this class");
+      setConfirmCalcAll(false);
+      return;
+    }
+    setCalculating(true);
+    try {
+      const ids = students.map((s) => s.id);
+
+      // Fetch all entries + exam scores for current scope in one go
+      let scoresQ = supabase
+        .from("score_entries")
+        .select("student_id,category,score,total_possible")
+        .in("student_id", ids);
+      let examQ = supabase
+        .from("exam_scores")
+        .select("student_id,score")
+        .in("student_id", ids);
+      let calcQ = supabase
+        .from("calculated_results")
+        .select("id,student_id")
+        .in("student_id", ids);
+
+      if (subjectScope) {
+        scoresQ = scoresQ.eq("subject_id", subjectScope);
+        examQ = examQ.eq("subject_id", subjectScope);
+        calcQ = calcQ.eq("subject_id", subjectScope);
+      } else {
+        scoresQ = scoresQ.is("subject_id", null);
+        examQ = examQ.is("subject_id", null);
+        calcQ = calcQ.is("subject_id", null);
+      }
+
+      const [{ data: scores }, { data: exams }, { data: existing }] = await Promise.all([
+        scoresQ,
+        examQ,
+        calcQ,
+      ]);
+
+      const byStudent = new Map<string, { category: "classwork" | "class_test" | "homework"; score: number; total_possible: number }[]>();
+      ((scores ?? []) as any[]).forEach((s) => {
+        const arr = byStudent.get(s.student_id) ?? [];
+        arr.push({ category: s.category, score: Number(s.score), total_possible: Number(s.total_possible) });
+        byStudent.set(s.student_id, arr);
+      });
+      const examMap = new Map<string, number>();
+      ((exams ?? []) as any[]).forEach((e) => examMap.set(e.student_id, Number(e.score)));
+      const existingMap = new Map<string, string>();
+      ((existing ?? []) as any[]).forEach((r) => existingMap.set(r.student_id, r.id));
+
+      const inserts: any[] = [];
+      const updates: { id: string; payload: any }[] = [];
+      for (const sid of ids) {
+        const entries = byStudent.get(sid) ?? [];
+        const exam = examMap.has(sid) ? examMap.get(sid)! : null;
+        const r = calculateResult(entries, exam, settings);
+        const payload = {
+          student_id: sid,
+          subject_id: subjectScope,
+          ...r,
+          calculated_at: new Date().toISOString(),
+        };
+        const ex = existingMap.get(sid);
+        if (ex) updates.push({ id: ex, payload });
+        else inserts.push(payload);
+      }
+
+      if (inserts.length > 0) {
+        const { error } = await supabase.from("calculated_results").insert(inserts);
+        if (error) throw error;
+      }
+      for (const u of updates) {
+        const { error } = await supabase.from("calculated_results").update(u.payload).eq("id", u.id);
+        if (error) throw error;
+      }
+
+      toast.success(`Grades calculated for ${ids.length} student${ids.length === 1 ? "" : "s"}.`);
+      setConfirmCalcAll(false);
+      await loadAll();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to calculate grades");
+    } finally {
+      setCalculating(false);
+    }
+  };
+
+  const resetAllScores = async () => {
+    if (students.length === 0) {
+      setConfirmResetAll(false);
+      return;
+    }
+    setResetting(true);
+    try {
+      const ids = students.map((s) => s.id);
+
+      const tables = ["score_entries", "exam_scores", "calculated_results"] as const;
+      for (const t of tables) {
+        let q = supabase.from(t).delete().in("student_id", ids);
+        if (subjectScope) q = q.eq("subject_id", subjectScope);
+        else q = q.is("subject_id", null);
+        const { error } = await q;
+        if (error) throw error;
+      }
+
+      toast.success(`All scores have been reset for ${klass?.name ?? "this class"}.`);
+      setConfirmResetAll(false);
+      await loadAll();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to reset scores");
+    } finally {
+      setResetting(false);
+    }
+  };
+
   // ---- Filtering / sorting ----
   const subjectScope = isClassTeacher ? activeSubject : null;
   const gradeFor = (sid: string): number | null => {
