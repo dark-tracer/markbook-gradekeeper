@@ -12,7 +12,8 @@ import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { DEFAULT_SETTINGS, type Settings as GradingSettings } from "@/lib/grading";
-import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight, CalendarDays, Plus, Trash2, Pencil, Check, X as XIcon } from "lucide-react";
+import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight } from "lucide-react";
+import { TermsSection } from "@/components/TermsSection";
 
 export const Route = createFileRoute("/settings")({
   component: () => (
