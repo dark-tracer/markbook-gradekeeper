@@ -214,6 +214,14 @@ function ClassSummaryPage() {
   const finalClass = (g: number) =>
     g >= 70 ? "print-final-high" : g >= 50 ? "print-final-mid" : "print-final-low";
 
+  const positions = computePositions(
+    rows.map((r) => ({ id: r.id, final_grade: r.hasResults ? r.final_grade : null })),
+  );
+
+  const termHeader = term
+    ? `Academic Year: ${term.academic_year}, ${term.term_name}`
+    : "Term: Not Set";
+
   const today = new Date().toLocaleDateString(undefined, {
     year: "numeric",
     month: "long",
