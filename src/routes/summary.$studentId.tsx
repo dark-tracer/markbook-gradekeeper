@@ -235,6 +235,23 @@ function SummaryPage() {
             </div>
             <div className="text-4xl font-bold tabular-nums">{result.final_grade.toFixed(1)}</div>
           </div>
+
+          {(() => {
+            const bg = beceGrade(result.final_grade);
+            return (
+              <div
+                className={
+                  "mt-3 rounded-lg p-4 flex items-center justify-between " +
+                  beceColorClass(result.final_grade)
+                }
+              >
+                <div className="text-xs uppercase tracking-wider opacity-80">BECE Grade</div>
+                <div className="text-lg font-bold">
+                  {bg ? `Grade ${bg.grade}, ${bg.descriptor}` : "—"}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Remarks */}
