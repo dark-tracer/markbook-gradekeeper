@@ -19,6 +19,7 @@ import {
   FileText,
   Calculator,
   Printer,
+  RefreshCw,
 } from "lucide-react";
 import {
   Dialog,
@@ -31,7 +32,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { MarksDialog } from "@/components/MarksDialog";
-import { DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
+import { calculateResult, DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
 
 export const Route = createFileRoute("/class/$classId")({
   component: () => (
