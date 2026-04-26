@@ -195,6 +195,31 @@
   color: oklch(0.94 0.14 27);
 }
 
+/* BECE grade column colors */
+.bece-darkgreen { background-color: oklch(0.92 0.1 150); color: oklch(0.28 0.16 150); }
+.bece-green     { background-color: oklch(0.95 0.08 150); color: oklch(0.38 0.16 150); }
+.bece-amber     { background-color: oklch(0.96 0.12 85);  color: oklch(0.4 0.16 75); }
+.bece-orange    { background-color: oklch(0.94 0.12 50);  color: oklch(0.45 0.18 45); }
+.bece-red       { background-color: oklch(0.93 0.1 27);   color: oklch(0.45 0.2 27); }
+.dark .bece-darkgreen { background-color: oklch(0.28 0.13 150); color: oklch(0.92 0.12 150); }
+.dark .bece-green     { background-color: oklch(0.34 0.12 150); color: oklch(0.92 0.12 150); }
+.dark .bece-amber     { background-color: oklch(0.36 0.14 75);  color: oklch(0.94 0.14 85); }
+.dark .bece-orange    { background-color: oklch(0.38 0.16 50);  color: oklch(0.95 0.14 50); }
+.dark .bece-red       { background-color: oklch(0.36 0.16 27);  color: oklch(0.94 0.14 27); }
+
+/* Print: ensure BECE colors render */
+@media print {
+  .bece-darkgreen, .bece-green, .bece-amber, .bece-orange, .bece-red {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .bece-darkgreen { background-color: #cfe9d4 !important; color: #18512a !important; }
+  .bece-green     { background-color: #dff2e1 !important; color: #1e6b34 !important; }
+  .bece-amber     { background-color: #fff0c9 !important; color: #8a5a00 !important; }
+  .bece-orange    { background-color: #ffe1c9 !important; color: #8a3d00 !important; }
+  .bece-red       { background-color: #ffd6d1 !important; color: #8a1d12 !important; }
+}
+
 /* Class summary table (screen + print) */
 .class-summary-table {
   border-collapse: collapse;

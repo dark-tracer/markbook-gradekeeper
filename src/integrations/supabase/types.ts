@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      academic_terms: {
+        Row: {
+          academic_year: string
+          created_at: string
+          id: string
+          is_active: boolean
+          term_name: string
+          user_id: string
+        }
+        Insert: {
+          academic_year: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          term_name: string
+          user_id: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          term_name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       calculated_results: {
         Row: {
           ca_converted: number
@@ -108,6 +135,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          term_id: string | null
           updated_at: string
           user_id: string
         }
@@ -115,6 +143,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          term_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -122,10 +151,19 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          term_id?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "classes_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "academic_terms"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       exam_scores: {
         Row: {

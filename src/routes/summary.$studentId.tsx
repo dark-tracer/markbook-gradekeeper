@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
 import { Sonner } from "@/components/Sonner";
 import { Printer, ArrowLeft } from "lucide-react";
-import { calculateResult, gradeColorClass, type Settings as GradingSettings, DEFAULT_SETTINGS } from "@/lib/grading";
+import { calculateResult, gradeColorClass, beceGrade, beceColorClass, type Settings as GradingSettings, DEFAULT_SETTINGS } from "@/lib/grading";
 
 type SearchParams = { subject?: string };
 
@@ -33,6 +33,7 @@ function SummaryPage() {
   const [examScore, setExamScore] = useState<number | null>(null);
   const [settings, setSettings] = useState<GradingSettings>(DEFAULT_SETTINGS);
   const [remarks, setRemarks] = useState("");
+  const [term, setTerm] = useState<{ term_name: string; academic_year: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -40,12 +41,23 @@ function SummaryPage() {
       setLoading(true);
       const { data: stud } = await supabase
         .from("students")
-        .select("id, name, class_id, classes(name)")
+        .select("id, name, class_id, classes(name, term_id)")
         .eq("id", studentId)
         .maybeSingle();
       if (stud) {
         setStudentName(stud.name);
         setClassName((stud as any).classes?.name ?? "");
+        const termId = (stud as any).classes?.term_id ?? null;
+        if (termId) {
+          const { data: t } = await supabase
+            .from("academic_terms")
+            .select("term_name, academic_year")
+            .eq("id", termId)
+            .maybeSingle();
+          setTerm(t ?? null);
+        } else {
+          setTerm(null);
+        }
       }
 
       if (subjectId) {
@@ -123,7 +135,9 @@ function SummaryPage() {
             </div>
           </div>
           <div className="text-right text-sm">
-            <div className="font-semibold">Term 1, 2025</div>
+            <div className="font-semibold">
+              {term ? `${term.term_name}, ${term.academic_year}` : "Term: Not Set"}
+            </div>
             <div className="text-muted-foreground">Student summary</div>
           </div>
         </div>
@@ -221,6 +235,23 @@ function SummaryPage() {
             </div>
             <div className="text-4xl font-bold tabular-nums">{result.final_grade.toFixed(1)}</div>
           </div>
+
+          {(() => {
+            const bg = beceGrade(result.final_grade);
+            return (
+              <div
+                className={
+                  "mt-3 rounded-lg p-4 flex items-center justify-between " +
+                  beceColorClass(result.final_grade)
+                }
+              >
+                <div className="text-xs uppercase tracking-wider opacity-80">BECE Grade</div>
+                <div className="text-lg font-bold">
+                  {bg ? `Grade ${bg.grade}, ${bg.descriptor}` : "—"}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Remarks */}

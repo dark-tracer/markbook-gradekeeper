@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+
 export const Route = createFileRoute("/dashboard")({
   component: () => (
     <Protected>
@@ -34,6 +35,8 @@ type ClassRow = {
   student_count?: number;
 };
 
+type Term = { id: string; term_name: string; academic_year: string; is_active: boolean };
+
 function DashboardPage() {
   const { user, profile } = useAuth();
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -42,14 +45,23 @@ function DashboardPage() {
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ClassRow | null>(null);
+  const [terms, setTerms] = useState<Term[]>([]);
+  const [selectedTerm, setSelectedTerm] = useState<string>("");
 
   const load = async () => {
     if (!user) return;
     setLoading(true);
-    const { data, error } = await supabase
-      .from("classes")
-      .select("id, name, created_at, students(count)")
-      .order("created_at", { ascending: false });
+    const [{ data, error }, { data: termsData }] = await Promise.all([
+      supabase
+        .from("classes")
+        .select("id, name, created_at, students(count)")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("academic_terms")
+        .select("id, term_name, academic_year, is_active")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false }),
+    ]);
     if (error) toast.error(error.message);
     setClasses(
       (data ?? []).map((c: any) => ({
@@ -59,6 +71,12 @@ function DashboardPage() {
         student_count: c.students?.[0]?.count ?? 0,
       })),
     );
+    const ts = (termsData as Term[]) ?? [];
+    setTerms(ts);
+    const active = ts.find((t) => t.is_active);
+    if (active) setSelectedTerm(active.id);
+    else if (ts.length > 0) setSelectedTerm(ts[0].id);
+    else setSelectedTerm("");
     setLoading(false);
   };
 
@@ -77,8 +95,18 @@ function DashboardPage() {
       toast.error("Maximum 60 characters");
       return;
     }
+    if (terms.length === 0) {
+      toast.error("Create an academic term in Settings before creating a class.");
+      return;
+    }
+    if (!selectedTerm) {
+      toast.error("Select an academic term");
+      return;
+    }
     setBusy(true);
-    const { error } = await supabase.from("classes").insert({ user_id: user!.id, name });
+    const { error } = await supabase
+      .from("classes")
+      .insert({ user_id: user!.id, name, term_id: selectedTerm });
     setBusy(false);
     if (error) {
       toast.error(error.message);
@@ -187,14 +215,38 @@ function DashboardPage() {
             <DialogTitle>Create new class</DialogTitle>
             <DialogDescription>Give your class a clear name.</DialogDescription>
           </DialogHeader>
-          <Input
-            autoFocus
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="e.g. Year 6 Blue"
-            maxLength={60}
-            onKeyDown={(e) => e.key === "Enter" && create()}
-          />
+          <div className="space-y-3">
+            <Input
+              autoFocus
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="e.g. Year 6 Blue"
+              maxLength={60}
+              onKeyDown={(e) => e.key === "Enter" && create()}
+            />
+            {terms.length === 0 ? (
+              <div className="text-sm rounded-md border border-warning/40 bg-warning/10 text-warning-foreground p-3">
+                You have no academic terms yet.{" "}
+                <Link to="/settings" className="underline font-medium">Go to Settings</Link> to
+                create one before creating a class.
+              </div>
+            ) : (
+              <div>
+                <label className="text-xs text-muted-foreground">Academic term</label>
+                <select
+                  value={selectedTerm}
+                  onChange={(e) => setSelectedTerm(e.target.value)}
+                  className="mt-1 w-full h-9 rounded-md border border-input bg-card px-2 text-sm"
+                >
+                  {terms.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.term_name}, {t.academic_year}{t.is_active ? " (active)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel

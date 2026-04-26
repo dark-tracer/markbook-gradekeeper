@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { DEFAULT_SETTINGS, type Settings as GradingSettings } from "@/lib/grading";
 import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight } from "lucide-react";
+import { TermsSection } from "@/components/TermsSection";
 
 export const Route = createFileRoute("/settings")({
   component: () => (
@@ -212,7 +213,8 @@ function SettingsPage() {
         </div>
       </Card>
 
-      {/* Grading scheme */}
+      {/* Terms section */}
+      <TermsSection />
       <div className="mt-8">
         <h2 className="text-xl font-bold">Grading scheme</h2>
         <p className="text-muted-foreground text-sm mt-1">

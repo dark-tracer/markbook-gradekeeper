@@ -10,6 +10,9 @@ import {
   calculateResult,
   type Settings as GradingSettings,
   DEFAULT_SETTINGS,
+  beceGrade,
+  beceColorClass,
+  computePositions,
 } from "@/lib/grading";
 
 type SearchParams = { subject?: string };
@@ -56,6 +59,7 @@ function ClassSummaryPage() {
   const [settings, setSettings] = useState<GradingSettings>(DEFAULT_SETTINGS);
   const [rows, setRows] = useState<StudentRow[]>([]);
   const [remarks, setRemarks] = useState("");
+  const [term, setTerm] = useState<{ term_name: string; academic_year: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -63,7 +67,7 @@ function ClassSummaryPage() {
       setLoading(true);
 
       const [{ data: c }, { data: studs }, { data: sett }, subRes] = await Promise.all([
-        supabase.from("classes").select("name").eq("id", classId).maybeSingle(),
+        supabase.from("classes").select("name, term_id").eq("id", classId).maybeSingle(),
         supabase.from("students").select("id,name").eq("class_id", classId).order("name"),
         supabase.from("settings").select("*").eq("user_id", user.id).maybeSingle(),
         subjectId
@@ -73,6 +77,17 @@ function ClassSummaryPage() {
 
       setClassName(c?.name ?? "");
       setSubjectName((subRes?.data as { subject_name: string } | null)?.subject_name ?? null);
+
+      if (c?.term_id) {
+        const { data: t } = await supabase
+          .from("academic_terms")
+          .select("term_name, academic_year")
+          .eq("id", c.term_id)
+          .maybeSingle();
+        setTerm(t ?? null);
+      } else {
+        setTerm(null);
+      }
 
       const liveSettings: GradingSettings = sett
         ? {
@@ -199,6 +214,14 @@ function ClassSummaryPage() {
   const finalClass = (g: number) =>
     g >= 70 ? "print-final-high" : g >= 50 ? "print-final-mid" : "print-final-low";
 
+  const positions = computePositions(
+    rows.map((r) => ({ id: r.id, final_grade: r.hasResults ? r.final_grade : null })),
+  );
+
+  const termHeader = term
+    ? `Academic Year: ${term.academic_year}, ${term.term_name}`
+    : "Term: Not Set";
+
   const today = new Date().toLocaleDateString(undefined, {
     year: "numeric",
     month: "long",
@@ -234,7 +257,7 @@ function ClassSummaryPage() {
             </div>
           </div>
           <div className="text-right text-xs">
-            <div className="font-semibold text-sm">Term 1, 2025</div>
+            <div className="font-semibold text-sm">{termHeader}</div>
             <div className="text-muted-foreground">Class summary</div>
           </div>
         </div>
@@ -295,46 +318,64 @@ function ClassSummaryPage() {
                   Final
                   <div className="th-sub">/ 100</div>
                 </th>
+                <th>
+                  Grade
+                  <div className="th-sub">BECE</div>
+                </th>
+                <th>
+                  Position
+                  <div className="th-sub">Class rank</div>
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-muted-foreground py-6">
+                  <td colSpan={11} className="text-center text-muted-foreground py-6">
                     No students in this class.
                   </td>
                 </tr>
               ) : (
-                rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="text-left font-medium">{r.name}</td>
-                    {r.hasResults ? (
-                      <>
-                        <td>{fmt(r.classwork, 2)}</td>
-                        <td>{fmt(r.classtest, 2)}</td>
-                        <td>{fmt(r.homework, 2)}</td>
-                        <td>{fmt(r.ca_total, 2)}</td>
-                        <td>{fmt(r.ca_converted, 2)}</td>
-                        <td>{fmt(r.exam_raw, 1)}</td>
-                        <td>{fmt(r.exam_converted, 2)}</td>
-                        <td className={"final-cell " + finalClass(r.final_grade)}>
-                          {fmt(r.final_grade, 1)}
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                      </>
-                    )}
-                  </tr>
-                ))
+                rows.map((r) => {
+                  const bg = r.hasResults ? beceGrade(r.final_grade) : null;
+                  const pos = positions.get(r.id);
+                  return (
+                    <tr key={r.id}>
+                      <td className="text-left font-medium">{r.name}</td>
+                      {r.hasResults ? (
+                        <>
+                          <td>{fmt(r.classwork, 2)}</td>
+                          <td>{fmt(r.classtest, 2)}</td>
+                          <td>{fmt(r.homework, 2)}</td>
+                          <td>{fmt(r.ca_total, 2)}</td>
+                          <td>{fmt(r.ca_converted, 2)}</td>
+                          <td>{fmt(r.exam_raw, 1)}</td>
+                          <td>{fmt(r.exam_converted, 2)}</td>
+                          <td className={"final-cell " + finalClass(r.final_grade)}>
+                            {fmt(r.final_grade, 1)}
+                          </td>
+                          <td className={"font-semibold " + beceColorClass(r.final_grade)}>
+                            {bg ? `Grade ${bg.grade}, ${bg.descriptor}` : "—"}
+                          </td>
+                          <td className="font-semibold">{pos ?? "—"}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                          <td>—</td>
+                        </>
+                      )}
+                    </tr>
+                  );
+                })
               )}
             </tbody>
             {withResults.length > 0 && (
@@ -356,6 +397,12 @@ function ClassSummaryPage() {
                   >
                     {fmt(avgFinal, 1)}
                   </td>
+                  <td className={"font-semibold " + (avgFinal != null ? beceColorClass(avgFinal) : "")}>
+                    {avgFinal != null && beceGrade(avgFinal)
+                      ? `Grade ${beceGrade(avgFinal)!.grade}, ${beceGrade(avgFinal)!.descriptor}`
+                      : "—"}
+                  </td>
+                  <td></td>
                 </tr>
               </tfoot>
             )}

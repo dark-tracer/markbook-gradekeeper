@@ -3,9 +3,10 @@ import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
-import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon, HelpCircle } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon, HelpCircle, CalendarDays } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Sonner } from "@/components/Sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 const NAV = [
   { to: "/dashboard", label: "Classes", icon: LayoutGrid },
@@ -15,11 +16,38 @@ const NAV = [
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { profile, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const { mode, toggle } = useTheme();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeTerm, setActiveTerm] = useState<{ term_name: string; academic_year: string } | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setActiveTerm(null);
+      return;
+    }
+    let cancelled = false;
+    const load = async () => {
+      const { data } = await supabase
+        .from("academic_terms")
+        .select("term_name, academic_year")
+        .eq("user_id", user.id)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!cancelled) setActiveTerm(data ?? null);
+    };
+    void load();
+
+    // Refresh when active term changes anywhere in the app
+    const handler = () => void load();
+    window.addEventListener("markbook:term-changed", handler);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("markbook:term-changed", handler);
+    };
+  }, [user?.id]);
 
   const handleSignOut = async () => {
     await signOut();
@@ -55,6 +83,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-sidebar-active/20 px-2.5 py-0.5 text-[11px] font-medium text-sidebar-foreground border border-sidebar-active/40">
             <span className="h-1.5 w-1.5 rounded-full bg-sidebar-active" />
             {profile.role === "class_teacher" ? "Class Teacher" : `Subject Teacher${profile.subject_name ? " · " + profile.subject_name : ""}`}
+          </div>
+          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-sidebar-muted">
+            <CalendarDays className="h-3 w-3" />
+            {activeTerm
+              ? <span className="text-sidebar-foreground/90">{activeTerm.term_name}, {activeTerm.academic_year}</span>
+              : <Link to="/settings" className="underline hover:text-sidebar-foreground">Set active term</Link>}
           </div>
         </div>
       )}

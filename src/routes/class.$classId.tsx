@@ -19,6 +19,7 @@ import {
   FileText,
   Calculator,
   Printer,
+  RefreshCw,
 } from "lucide-react";
 import {
   Dialog,
@@ -31,7 +32,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { MarksDialog } from "@/components/MarksDialog";
-import { DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
+import { calculateResult, DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
 
 export const Route = createFileRoute("/class/$classId")({
   component: () => (
@@ -78,6 +79,10 @@ function ClassDetailPage() {
   const [confirmDeleteStudent, setConfirmDeleteStudent] = useState<Student | null>(null);
   const [confirmDeleteSubject, setConfirmDeleteSubject] = useState<Subject | null>(null);
   const [marksFor, setMarksFor] = useState<Student | null>(null);
+  const [confirmCalcAll, setConfirmCalcAll] = useState(false);
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [calculating, setCalculating] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const isClassTeacher = profile?.role === "class_teacher";
 
@@ -218,6 +223,122 @@ function ClassDetailPage() {
     void loadAll();
   };
 
+  // ---- BATCH operations (apply to current subject scope) ----
+  const calculateAll = async () => {
+    if (students.length === 0) {
+      toast.error("No students in this class");
+      setConfirmCalcAll(false);
+      return;
+    }
+    setCalculating(true);
+    try {
+      const ids = students.map((s) => s.id);
+
+      // Fetch all entries + exam scores for current scope in one go
+      let scoresQ = supabase
+        .from("score_entries")
+        .select("student_id,category,score,total_possible")
+        .in("student_id", ids);
+      let examQ = supabase
+        .from("exam_scores")
+        .select("student_id,score")
+        .in("student_id", ids);
+      let calcQ = supabase
+        .from("calculated_results")
+        .select("id,student_id")
+        .in("student_id", ids);
+
+      if (subjectScope) {
+        scoresQ = scoresQ.eq("subject_id", subjectScope);
+        examQ = examQ.eq("subject_id", subjectScope);
+        calcQ = calcQ.eq("subject_id", subjectScope);
+      } else {
+        scoresQ = scoresQ.is("subject_id", null);
+        examQ = examQ.is("subject_id", null);
+        calcQ = calcQ.is("subject_id", null);
+      }
+
+      const [{ data: scores }, { data: exams }, { data: existing }] = await Promise.all([
+        scoresQ,
+        examQ,
+        calcQ,
+      ]);
+
+      const byStudent = new Map<string, { category: "classwork" | "class_test" | "homework"; score: number; total_possible: number }[]>();
+      ((scores ?? []) as any[]).forEach((s) => {
+        const arr = byStudent.get(s.student_id) ?? [];
+        arr.push({ category: s.category, score: Number(s.score), total_possible: Number(s.total_possible) });
+        byStudent.set(s.student_id, arr);
+      });
+      const examMap = new Map<string, number>();
+      ((exams ?? []) as any[]).forEach((e) => examMap.set(e.student_id, Number(e.score)));
+      const existingMap = new Map<string, string>();
+      ((existing ?? []) as any[]).forEach((r) => existingMap.set(r.student_id, r.id));
+
+      const inserts: any[] = [];
+      const updates: { id: string; payload: any }[] = [];
+      for (const sid of ids) {
+        const entries = byStudent.get(sid) ?? [];
+        const exam = examMap.has(sid) ? examMap.get(sid)! : null;
+        const r = calculateResult(entries, exam, settings);
+        const payload = {
+          student_id: sid,
+          subject_id: subjectScope,
+          ...r,
+          calculated_at: new Date().toISOString(),
+        };
+        const ex = existingMap.get(sid);
+        if (ex) updates.push({ id: ex, payload });
+        else inserts.push(payload);
+      }
+
+      if (inserts.length > 0) {
+        const { error } = await supabase.from("calculated_results").insert(inserts);
+        if (error) throw error;
+      }
+      for (const u of updates) {
+        const { error } = await supabase.from("calculated_results").update(u.payload).eq("id", u.id);
+        if (error) throw error;
+      }
+
+      toast.success(`Grades calculated for ${ids.length} student${ids.length === 1 ? "" : "s"}.`);
+      setConfirmCalcAll(false);
+      await loadAll();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to calculate grades");
+    } finally {
+      setCalculating(false);
+    }
+  };
+
+  const resetAllScores = async () => {
+    if (students.length === 0) {
+      setConfirmResetAll(false);
+      return;
+    }
+    setResetting(true);
+    try {
+      const ids = students.map((s) => s.id);
+
+      const tables = ["score_entries", "exam_scores", "calculated_results"] as const;
+      for (const t of tables) {
+        let q = supabase.from(t).delete().in("student_id", ids);
+        if (subjectScope) q = q.eq("subject_id", subjectScope);
+        else q = q.is("subject_id", null);
+        const { error } = await q;
+        if (error) throw error;
+      }
+
+      toast.success(`All scores have been reset for ${klass?.name ?? "this class"}.`);
+      setConfirmResetAll(false);
+      await loadAll();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to reset scores");
+    } finally {
+      setResetting(false);
+    }
+  };
+
   // ---- Filtering / sorting ----
   const subjectScope = isClassTeacher ? activeSubject : null;
   const gradeFor = (sid: string): number | null => {
@@ -291,6 +412,37 @@ function ClassDetailPage() {
           </Button>
         </div>
       </div>
+
+      {/* Batch operations toolbar — separated visually */}
+      {students.length > 0 && (!isClassTeacher || activeSubject) && (
+        <div className="mt-4 flex items-center gap-3 flex-wrap rounded-md border bg-card/50 px-3 py-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Batch
+            {isClassTeacher && subjects.find((s) => s.id === activeSubject) && (
+              <> · {subjects.find((s) => s.id === activeSubject)?.subject_name}</>
+            )}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setConfirmCalcAll(true)}
+            disabled={calculating || resetting}
+          >
+            <Calculator className="h-4 w-4 mr-1.5" />
+            {calculating ? "Calculating…" : "Calculate All"}
+          </Button>
+          <div className="flex-1" />
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() => setConfirmResetAll(true)}
+            disabled={calculating || resetting}
+          >
+            <RefreshCw className="h-4 w-4 mr-1.5" />
+            {resetting ? "Resetting…" : "Reset All Scores"}
+          </Button>
+        </div>
+      )}
 
       {/* Subject tabs (class teacher only) */}
       {isClassTeacher && subjects.length > 0 && (
@@ -489,6 +641,26 @@ function ClassDetailPage() {
         title={`Delete ${confirmDeleteSubject?.subject_name ?? "subject"}?`}
         description="All marks recorded under this subject for every student in the class will be deleted."
         onConfirm={() => { void deleteSubject(); }}
+      />
+
+      <ConfirmDialog
+        open={confirmCalcAll}
+        onOpenChange={setConfirmCalcAll}
+        title="Calculate grades for all students?"
+        description="This will calculate averages and final grades for all students in this class. Do you want to continue?"
+        confirmText={calculating ? "Calculating…" : "Confirm"}
+        destructive={false}
+        onConfirm={() => { void calculateAll(); }}
+      />
+
+      <ConfirmDialog
+        open={confirmResetAll}
+        onOpenChange={setConfirmResetAll}
+        title="Reset ALL scores in this class?"
+        description="Warning. This will permanently delete all scores and calculated results for every student in this class. This action cannot be undone. Are you sure you want to continue?"
+        confirmText={resetting ? "Resetting…" : "Confirm reset"}
+        destructive={true}
+        onConfirm={() => { void resetAllScores(); }}
       />
 
       {marksFor && (
