@@ -3,9 +3,10 @@ import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
-import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon, HelpCircle } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon, HelpCircle, CalendarDays } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Sonner } from "@/components/Sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 const NAV = [
   { to: "/dashboard", label: "Classes", icon: LayoutGrid },
