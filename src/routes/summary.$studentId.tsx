@@ -41,12 +41,23 @@ function SummaryPage() {
       setLoading(true);
       const { data: stud } = await supabase
         .from("students")
-        .select("id, name, class_id, classes(name)")
+        .select("id, name, class_id, classes(name, term_id)")
         .eq("id", studentId)
         .maybeSingle();
       if (stud) {
         setStudentName(stud.name);
         setClassName((stud as any).classes?.name ?? "");
+        const termId = (stud as any).classes?.term_id ?? null;
+        if (termId) {
+          const { data: t } = await supabase
+            .from("academic_terms")
+            .select("term_name, academic_year")
+            .eq("id", termId)
+            .maybeSingle();
+          setTerm(t ?? null);
+        } else {
+          setTerm(null);
+        }
       }
 
       if (subjectId) {
