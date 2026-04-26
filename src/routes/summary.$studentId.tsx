@@ -33,6 +33,7 @@ function SummaryPage() {
   const [examScore, setExamScore] = useState<number | null>(null);
   const [settings, setSettings] = useState<GradingSettings>(DEFAULT_SETTINGS);
   const [remarks, setRemarks] = useState("");
+  const [term, setTerm] = useState<{ term_name: string; academic_year: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;
