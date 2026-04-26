@@ -84,6 +84,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="h-1.5 w-1.5 rounded-full bg-sidebar-active" />
             {profile.role === "class_teacher" ? "Class Teacher" : `Subject Teacher${profile.subject_name ? " · " + profile.subject_name : ""}`}
           </div>
+          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-sidebar-muted">
+            <CalendarDays className="h-3 w-3" />
+            {activeTerm
+              ? <span className="text-sidebar-foreground/90">{activeTerm.term_name}, {activeTerm.academic_year}</span>
+              : <Link to="/settings" className="underline hover:text-sidebar-foreground">Set active term</Link>}
+          </div>
         </div>
       )}
 
