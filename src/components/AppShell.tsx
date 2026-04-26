@@ -16,11 +16,38 @@ const NAV = [
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { profile, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const { mode, toggle } = useTheme();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeTerm, setActiveTerm] = useState<{ term_name: string; academic_year: string } | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setActiveTerm(null);
+      return;
+    }
+    let cancelled = false;
+    const load = async () => {
+      const { data } = await supabase
+        .from("academic_terms")
+        .select("term_name, academic_year")
+        .eq("user_id", user.id)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!cancelled) setActiveTerm(data ?? null);
+    };
+    void load();
+
+    // Refresh when active term changes anywhere in the app
+    const handler = () => void load();
+    window.addEventListener("markbook:term-changed", handler);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("markbook:term-changed", handler);
+    };
+  }, [user?.id]);
 
   const handleSignOut = async () => {
     await signOut();
