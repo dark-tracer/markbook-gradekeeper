@@ -10,6 +10,9 @@ import {
   calculateResult,
   type Settings as GradingSettings,
   DEFAULT_SETTINGS,
+  beceGrade,
+  beceColorClass,
+  computePositions,
 } from "@/lib/grading";
 
 type SearchParams = { subject?: string };
