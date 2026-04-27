@@ -9,6 +9,21 @@ import { Logo } from "@/components/Logo";
 import { Sonner } from "@/components/Sonner";
 import { toast } from "sonner";
 import { GraduationCap, BookOpen, Check } from "lucide-react";
+import { safeMsg } from "@/lib/safe-error";
+
+// Wait until Supabase confirms an authenticated session whose user.id we can
+// safely reference as a foreign key. Falls back to a short wait if the session
+// is already there but the auth row is still propagating.
+async function waitForConfirmedUserId(timeoutMs = 4000): Promise<string | null> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const { data } = await supabase.auth.getSession();
+    const uid = data.session?.user?.id;
+    if (uid) return uid;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return null;
+}
 
 export const Route = createFileRoute("/role-selection")({
   component: RoleSelectionPage,
@@ -40,22 +55,51 @@ function RoleSelectionPage() {
     }
     setBusy(true);
     try {
-      const { error } = await supabase.from("profiles").insert({
-        user_id: user.id,
-        full_name: fullName,
-        role,
-        subject_name: role === "subject_teacher" ? subjectName.trim() : null,
-      });
+      // Make sure Supabase has a confirmed session before we touch profiles —
+      // otherwise the FK to auth.users can fail right after signup / OAuth.
+      const confirmedId = await waitForConfirmedUserId();
+      if (!confirmedId) {
+        toast.error("Your session isn't ready yet. Please try again in a moment.");
+        setBusy(false);
+        return;
+      }
+
+      const tryUpsertProfile = async () => {
+        return await supabase.from("profiles").upsert(
+          {
+            user_id: confirmedId,
+            full_name: fullName,
+            role,
+            subject_name: role === "subject_teacher" ? subjectName.trim() : null,
+          },
+          { onConflict: "user_id" },
+        );
+      };
+
+      let { error } = await tryUpsertProfile();
+      // If the FK constraint still trips (auth row not yet propagated), wait
+      // 500ms and retry once.
+      if (error && (error.code === "23503" || /foreign key/i.test(error.message ?? ""))) {
+        await new Promise((r) => setTimeout(r, 500));
+        ({ error } = await tryUpsertProfile());
+      }
       if (error) throw error;
 
-      // Create default settings row
-      await supabase.from("settings").insert({ user_id: user.id });
+      // Create default settings row only if one doesn't already exist.
+      const { data: existingSettings } = await supabase
+        .from("settings")
+        .select("id")
+        .eq("user_id", confirmedId)
+        .maybeSingle();
+      if (!existingSettings) {
+        await supabase.from("settings").insert({ user_id: confirmedId });
+      }
 
       await refreshProfile();
       toast.success("All set! Welcome to MarkBook.");
       navigate({ to: "/dashboard" });
     } catch (e: any) {
-      toast.error(e.message ?? "Could not save role");
+      toast.error(safeMsg(e, "Could not save role. Please try again."));
     } finally {
       setBusy(false);
     }
