@@ -20,7 +20,10 @@ import {
   Calculator,
   Printer,
   RefreshCw,
+  Download,
+  Upload,
 } from "lucide-react";
+import * as XLSX from "xlsx";
 import {
   Dialog,
   DialogContent,
@@ -83,6 +86,8 @@ function ClassDetailPage() {
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importPreview, setImportPreview] = useState<string[] | null>(null);
 
   const isClassTeacher = profile?.role === "class_teacher";
 
@@ -220,6 +225,75 @@ function ClassDetailPage() {
     if (error) return toast.error(error.message);
     toast.success("Student removed");
     setConfirmDeleteStudent(null);
+    void loadAll();
+  };
+
+  // ---- EXPORT / IMPORT (student names only — no grades) ----
+  const exportStudents = () => {
+    const className = klass?.name ?? "class";
+    const rows = [
+      ["Student Name"],
+      ...students.map((s) => [s.name]),
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [{ wch: 40 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Students");
+    const safe = className.replace(/[^\w\-]+/g, "_");
+    XLSX.writeFile(wb, `${safe}_students.xlsx`);
+    toast.success(`Exported ${students.length} student${students.length === 1 ? "" : "s"}`);
+  };
+
+  const handleImportFile = async (file: File) => {
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      if (!ws) {
+        toast.error("Spreadsheet has no sheets");
+        return;
+      }
+      const rows = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, blankrows: false });
+      // Skip header row if it looks like a header (case-insensitive "name")
+      const startIdx =
+        rows.length > 0 &&
+        rows[0]?.[0] &&
+        String(rows[0][0]).trim().toLowerCase().includes("name") &&
+        !/\d/.test(String(rows[0][0]))
+          ? 1
+          : 0;
+      const names = rows
+        .slice(startIdx)
+        .map((r) => (r?.[0] != null ? String(r[0]).trim() : ""))
+        .filter(Boolean);
+      const tooLong = names.find((n) => n.length > 60);
+      if (tooLong) {
+        toast.error("Each name must be 60 characters or fewer");
+        return;
+      }
+      if (names.length === 0) {
+        toast.error("No student names found in the first column");
+        return;
+      }
+      setImportPreview(names);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not read the file");
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!importPreview) return;
+    setImporting(true);
+    const { error } = await supabase
+      .from("students")
+      .insert(importPreview.map((name) => ({ class_id: classId, name })));
+    setImporting(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`${importPreview.length} student${importPreview.length === 1 ? "" : "s"} imported`);
+    setImportPreview(null);
     void loadAll();
   };
 
@@ -407,6 +481,29 @@ function ClassDetailPage() {
               <Plus className="h-4 w-4 mr-1.5" /> Subject
             </Button>
           )}
+          <Button
+            variant="outline"
+            onClick={exportStudents}
+            disabled={students.length === 0}
+            title="Download student names as Excel (no grades)"
+          >
+            <Download className="h-4 w-4 mr-1.5" /> Export
+          </Button>
+          <Button variant="outline" asChild>
+            <label className="cursor-pointer">
+              <Upload className="h-4 w-4 mr-1.5" /> Import
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleImportFile(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </Button>
           <Button onClick={() => setAddStudentOpen(true)}>
             <Plus className="h-4 w-4 mr-1.5" /> Students
           </Button>
@@ -674,6 +771,47 @@ function ClassDetailPage() {
           onCalculated={() => loadAll()}
         />
       )}
+
+      {/* Import preview / confirm */}
+      <Dialog open={!!importPreview} onOpenChange={(o) => !o && !importing && setImportPreview(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Import students</DialogTitle>
+            <DialogDescription>
+              Found {importPreview?.length ?? 0} name{importPreview?.length === 1 ? "" : "s"} in the
+              first column. Review before adding to <strong>{klass?.name}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-64 overflow-auto rounded-md border bg-muted/30 p-3 text-sm">
+            {importPreview && importPreview.length > 0 ? (
+              <ol className="list-decimal pl-5 space-y-1">
+                {importPreview.slice(0, 200).map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+                {importPreview.length > 200 && (
+                  <li className="list-none text-muted-foreground italic">
+                    …and {importPreview.length - 200} more
+                  </li>
+                )}
+              </ol>
+            ) : (
+              <div className="text-muted-foreground">No names detected.</div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setImportPreview(null)}
+              disabled={importing}
+            >
+              Cancel
+            </Button>
+            <Button onClick={confirmImport} disabled={importing || !importPreview?.length}>
+              {importing ? "Importing…" : `Import ${importPreview?.length ?? 0}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
