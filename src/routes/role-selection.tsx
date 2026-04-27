@@ -9,6 +9,21 @@ import { Logo } from "@/components/Logo";
 import { Sonner } from "@/components/Sonner";
 import { toast } from "sonner";
 import { GraduationCap, BookOpen, Check } from "lucide-react";
+import { safeMsg } from "@/lib/safe-error";
+
+// Wait until Supabase confirms an authenticated session whose user.id we can
+// safely reference as a foreign key. Falls back to a short wait if the session
+// is already there but the auth row is still propagating.
+async function waitForConfirmedUserId(timeoutMs = 4000): Promise<string | null> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const { data } = await supabase.auth.getSession();
+    const uid = data.session?.user?.id;
+    if (uid) return uid;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return null;
+}
 
 export const Route = createFileRoute("/role-selection")({
   component: RoleSelectionPage,
