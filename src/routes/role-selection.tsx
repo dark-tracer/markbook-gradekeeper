@@ -85,10 +85,15 @@ function RoleSelectionPage() {
       }
       if (error) throw error;
 
-      // Create default settings row (ignore conflict if it already exists)
-      await supabase
+      // Create default settings row only if one doesn't already exist.
+      const { data: existingSettings } = await supabase
         .from("settings")
-        .upsert({ user_id: confirmedId }, { onConflict: "user_id" });
+        .select("id")
+        .eq("user_id", confirmedId)
+        .maybeSingle();
+      if (!existingSettings) {
+        await supabase.from("settings").insert({ user_id: confirmedId });
+      }
 
       await refreshProfile();
       toast.success("All set! Welcome to MarkBook.");
