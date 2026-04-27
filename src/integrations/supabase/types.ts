@@ -373,8 +373,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      owns_class: { Args: { _class_id: string }; Returns: boolean }
-      owns_student: { Args: { _student_id: string }; Returns: boolean }
+      [_ in never]: never
     }
     Enums: {
       app_role: "class_teacher" | "subject_teacher"
