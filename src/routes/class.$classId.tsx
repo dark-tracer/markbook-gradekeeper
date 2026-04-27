@@ -771,6 +771,47 @@ function ClassDetailPage() {
           onCalculated={() => loadAll()}
         />
       )}
+
+      {/* Import preview / confirm */}
+      <Dialog open={!!importPreview} onOpenChange={(o) => !o && !importing && setImportPreview(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Import students</DialogTitle>
+            <DialogDescription>
+              Found {importPreview?.length ?? 0} name{importPreview?.length === 1 ? "" : "s"} in the
+              first column. Review before adding to <strong>{klass?.name}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-64 overflow-auto rounded-md border bg-muted/30 p-3 text-sm">
+            {importPreview && importPreview.length > 0 ? (
+              <ol className="list-decimal pl-5 space-y-1">
+                {importPreview.slice(0, 200).map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+                {importPreview.length > 200 && (
+                  <li className="list-none text-muted-foreground italic">
+                    …and {importPreview.length - 200} more
+                  </li>
+                )}
+              </ol>
+            ) : (
+              <div className="text-muted-foreground">No names detected.</div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setImportPreview(null)}
+              disabled={importing}
+            >
+              Cancel
+            </Button>
+            <Button onClick={confirmImport} disabled={importing || !importPreview?.length}>
+              {importing ? "Importing…" : `Import ${importPreview?.length ?? 0}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
