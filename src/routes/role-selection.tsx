@@ -55,22 +55,46 @@ function RoleSelectionPage() {
     }
     setBusy(true);
     try {
-      const { error } = await supabase.from("profiles").insert({
-        user_id: user.id,
-        full_name: fullName,
-        role,
-        subject_name: role === "subject_teacher" ? subjectName.trim() : null,
-      });
+      // Make sure Supabase has a confirmed session before we touch profiles —
+      // otherwise the FK to auth.users can fail right after signup / OAuth.
+      const confirmedId = await waitForConfirmedUserId();
+      if (!confirmedId) {
+        toast.error("Your session isn't ready yet. Please try again in a moment.");
+        setBusy(false);
+        return;
+      }
+
+      const tryUpsertProfile = async () => {
+        return await supabase.from("profiles").upsert(
+          {
+            user_id: confirmedId,
+            full_name: fullName,
+            role,
+            subject_name: role === "subject_teacher" ? subjectName.trim() : null,
+          },
+          { onConflict: "user_id" },
+        );
+      };
+
+      let { error } = await tryUpsertProfile();
+      // If the FK constraint still trips (auth row not yet propagated), wait
+      // 500ms and retry once.
+      if (error && (error.code === "23503" || /foreign key/i.test(error.message ?? ""))) {
+        await new Promise((r) => setTimeout(r, 500));
+        ({ error } = await tryUpsertProfile());
+      }
       if (error) throw error;
 
-      // Create default settings row
-      await supabase.from("settings").insert({ user_id: user.id });
+      // Create default settings row (ignore conflict if it already exists)
+      await supabase
+        .from("settings")
+        .upsert({ user_id: confirmedId }, { onConflict: "user_id" });
 
       await refreshProfile();
       toast.success("All set! Welcome to MarkBook.");
       navigate({ to: "/dashboard" });
     } catch (e: any) {
-      toast.error(e.message ?? "Could not save role");
+      toast.error(safeMsg(e, "Could not save role. Please try again."));
     } finally {
       setBusy(false);
     }
