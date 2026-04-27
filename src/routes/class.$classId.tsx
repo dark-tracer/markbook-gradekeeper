@@ -228,7 +228,76 @@ function ClassDetailPage() {
     void loadAll();
   };
 
-  // ---- BATCH operations (apply to current subject scope) ----
+  // ---- EXPORT / IMPORT (student names only — no grades) ----
+  const exportStudents = () => {
+    const className = klass?.name ?? "class";
+    const rows = [
+      ["Student Name"],
+      ...students.map((s) => [s.name]),
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [{ wch: 40 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Students");
+    const safe = className.replace(/[^\w\-]+/g, "_");
+    XLSX.writeFile(wb, `${safe}_students.xlsx`);
+    toast.success(`Exported ${students.length} student${students.length === 1 ? "" : "s"}`);
+  };
+
+  const handleImportFile = async (file: File) => {
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      if (!ws) {
+        toast.error("Spreadsheet has no sheets");
+        return;
+      }
+      const rows = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, blankrows: false });
+      // Skip header row if it looks like a header (case-insensitive "name")
+      const startIdx =
+        rows.length > 0 &&
+        rows[0]?.[0] &&
+        String(rows[0][0]).trim().toLowerCase().includes("name") &&
+        !/\d/.test(String(rows[0][0]))
+          ? 1
+          : 0;
+      const names = rows
+        .slice(startIdx)
+        .map((r) => (r?.[0] != null ? String(r[0]).trim() : ""))
+        .filter(Boolean);
+      const tooLong = names.find((n) => n.length > 60);
+      if (tooLong) {
+        toast.error("Each name must be 60 characters or fewer");
+        return;
+      }
+      if (names.length === 0) {
+        toast.error("No student names found in the first column");
+        return;
+      }
+      setImportPreview(names);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not read the file");
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!importPreview) return;
+    setImporting(true);
+    const { error } = await supabase
+      .from("students")
+      .insert(importPreview.map((name) => ({ class_id: classId, name })));
+    setImporting(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`${importPreview.length} student${importPreview.length === 1 ? "" : "s"} imported`);
+    setImportPreview(null);
+    void loadAll();
+  };
+
+
   const calculateAll = async () => {
     if (students.length === 0) {
       toast.error("No students in this class");
