@@ -481,6 +481,29 @@ function ClassDetailPage() {
               <Plus className="h-4 w-4 mr-1.5" /> Subject
             </Button>
           )}
+          <Button
+            variant="outline"
+            onClick={exportStudents}
+            disabled={students.length === 0}
+            title="Download student names as Excel (no grades)"
+          >
+            <Download className="h-4 w-4 mr-1.5" /> Export
+          </Button>
+          <Button variant="outline" asChild>
+            <label className="cursor-pointer">
+              <Upload className="h-4 w-4 mr-1.5" /> Import
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleImportFile(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </Button>
           <Button onClick={() => setAddStudentOpen(true)}>
             <Plus className="h-4 w-4 mr-1.5" /> Students
           </Button>
