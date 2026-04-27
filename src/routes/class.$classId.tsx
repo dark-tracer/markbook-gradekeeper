@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { InlineEdit } from "@/components/InlineEdit";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
+import { safeMsg } from "@/lib/safe-error";
 import {
   Plus,
   Search,
@@ -144,7 +145,7 @@ function ClassDetailPage() {
   const renameClass = async (name: string) => {
     const { error } = await supabase.from("classes").update({ name }).eq("id", classId);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       throw error;
     }
     toast.success("Class renamed");
@@ -160,7 +161,7 @@ function ClassDetailPage() {
       .insert({ class_id: classId, subject_name: name })
       .select("id,subject_name")
       .single();
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(safeMsg(error));
     toast.success("Subject added");
     setSubjects((s) => [...s, data]);
     setActiveSubject(data.id);
@@ -170,7 +171,7 @@ function ClassDetailPage() {
   const renameSubject = async (id: string, subject_name: string) => {
     const { error } = await supabase.from("class_subjects").update({ subject_name }).eq("id", id);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       throw error;
     }
     toast.success("Subject renamed");
@@ -182,7 +183,7 @@ function ClassDetailPage() {
       .from("class_subjects")
       .delete()
       .eq("id", confirmDeleteSubject.id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(safeMsg(error));
     toast.success("Subject deleted");
     const remaining = subjects.filter((s) => s.id !== confirmDeleteSubject.id);
     setSubjects(remaining);
@@ -204,7 +205,7 @@ function ClassDetailPage() {
     const { error } = await supabase
       .from("students")
       .insert(lines.map((name) => ({ class_id: classId, name })));
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(safeMsg(error));
     toast.success(`${lines.length} student${lines.length === 1 ? "" : "s"} added`);
     setAddStudentOpen(false);
     setAddStudentText("");
@@ -213,7 +214,7 @@ function ClassDetailPage() {
   const renameStudent = async (id: string, name: string) => {
     const { error } = await supabase.from("students").update({ name }).eq("id", id);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       throw error;
     }
     toast.success("Student renamed");
@@ -222,7 +223,7 @@ function ClassDetailPage() {
   const deleteStudent = async () => {
     if (!confirmDeleteStudent) return;
     const { error } = await supabase.from("students").delete().eq("id", confirmDeleteStudent.id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(safeMsg(error));
     toast.success("Student removed");
     setConfirmDeleteStudent(null);
     void loadAll();
@@ -289,7 +290,7 @@ function ClassDetailPage() {
       .insert(importPreview.map((name) => ({ class_id: classId, name })));
     setImporting(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       return;
     }
     toast.success(`${importPreview.length} student${importPreview.length === 1 ? "" : "s"} imported`);
