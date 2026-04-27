@@ -86,6 +86,8 @@ function ClassDetailPage() {
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importPreview, setImportPreview] = useState<string[] | null>(null);
 
   const isClassTeacher = profile?.role === "class_teacher";
 
