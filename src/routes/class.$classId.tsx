@@ -297,7 +297,7 @@ function ClassDetailPage() {
     void loadAll();
   };
 
-
+  // ---- BATCH operations (apply to current subject scope) ----
   const calculateAll = async () => {
     if (students.length === 0) {
       toast.error("No students in this class");
