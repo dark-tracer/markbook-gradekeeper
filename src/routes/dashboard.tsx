@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { InlineEdit } from "@/components/InlineEdit";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
+import { safeMsg } from "@/lib/safe-error";
 import { Plus, Trash2, Users, ArrowRight } from "lucide-react";
 import {
   Dialog,
@@ -62,7 +63,7 @@ function DashboardPage() {
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
     ]);
-    if (error) toast.error(error.message);
+    if (error) toast.error(safeMsg(error));
     setClasses(
       (data ?? []).map((c: any) => ({
         id: c.id,
@@ -109,7 +110,7 @@ function DashboardPage() {
       .insert({ user_id: user!.id, name, term_id: selectedTerm });
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       return;
     }
     toast.success("Class created");
@@ -121,7 +122,7 @@ function DashboardPage() {
   const rename = async (id: string, name: string) => {
     const { error } = await supabase.from("classes").update({ name }).eq("id", id);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       throw error;
     }
     toast.success("Class renamed");
@@ -132,7 +133,7 @@ function DashboardPage() {
     if (!confirmDelete) return;
     const { error } = await supabase.from("classes").delete().eq("id", confirmDelete.id);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       return;
     }
     toast.success("Class deleted");

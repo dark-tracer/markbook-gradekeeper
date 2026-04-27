@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
+import { safeMsg } from "@/lib/safe-error";
 import { CalendarDays, Plus, Trash2, Pencil, Check, X as XIcon } from "lucide-react";
 
 type Term = {
@@ -37,7 +38,7 @@ export function TermsSection() {
       .select("*")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
-    if (error) toast.error(error.message);
+    if (error) toast.error(safeMsg(error));
     setTerms((data as Term[]) ?? []);
     setLoading(false);
   };
@@ -62,7 +63,7 @@ export function TermsSection() {
       is_active: terms.length === 0, // first term auto-active
     });
     setCreating(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(safeMsg(error));
     toast.success("Term created");
     setNewName("");
     setNewYear("");
@@ -85,7 +86,7 @@ export function TermsSection() {
       .from("academic_terms")
       .update({ is_active: true })
       .eq("id", t.id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(safeMsg(error));
     toast.success(`${t.term_name}, ${t.academic_year} is now active`);
     notifyChange();
     void load();
@@ -106,7 +107,7 @@ export function TermsSection() {
       .from("academic_terms")
       .update({ term_name: name, academic_year: year })
       .eq("id", editingId);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(safeMsg(error));
     toast.success("Term updated");
     setEditingId(null);
     notifyChange();
@@ -120,7 +121,7 @@ export function TermsSection() {
       .delete()
       .eq("id", confirmDelete.id);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       return;
     }
     toast.success("Term deleted");

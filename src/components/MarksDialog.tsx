@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
+import { safeMsg } from "@/lib/safe-error";
 import { Plus, Trash2 } from "lucide-react";
 import { calculateResult, type Settings as GradingSettings, type ScoreEntry as Entry } from "@/lib/grading";
 
@@ -102,7 +103,7 @@ export function MarksDialog({
       total_possible: total,
     });
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       return;
     }
     setNewScore((s) => ({ ...s, [cat]: "" }));
@@ -115,11 +116,11 @@ export function MarksDialog({
     if (!confirmDelete) return;
     if (confirmDelete.type === "entry") {
       const { error } = await supabase.from("score_entries").delete().eq("id", confirmDelete.id);
-      if (error) toast.error(error.message);
+      if (error) toast.error(safeMsg(error));
       else toast.success("Entry deleted");
     } else {
       const { error } = await supabase.from("exam_scores").delete().eq("id", confirmDelete.id);
-      if (error) toast.error(error.message);
+      if (error) toast.error(safeMsg(error));
       else {
         toast.success("Exam score deleted");
         setExamId(null);
@@ -139,7 +140,7 @@ export function MarksDialog({
     if (examId) {
       const { error } = await supabase.from("exam_scores").update({ score }).eq("id", examId);
       if (error) {
-        toast.error(error.message);
+        toast.error(safeMsg(error));
         return;
       }
     } else {
@@ -149,7 +150,7 @@ export function MarksDialog({
         .select("id")
         .single();
       if (error) {
-        toast.error(error.message);
+        toast.error(safeMsg(error));
         return;
       }
       setExamId(data.id);
@@ -189,13 +190,13 @@ export function MarksDialog({
     if (existing) {
       const { error } = await supabase.from("calculated_results").update(payload).eq("id", existing.id);
       if (error) {
-        toast.error(error.message);
+        toast.error(safeMsg(error));
         return;
       }
     } else {
       const { error } = await supabase.from("calculated_results").insert(payload);
       if (error) {
-        toast.error(error.message);
+        toast.error(safeMsg(error));
         return;
       }
     }

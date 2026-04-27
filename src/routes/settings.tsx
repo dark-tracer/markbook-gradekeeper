@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
+import { safeMsg } from "@/lib/safe-error";
 import { DEFAULT_SETTINGS, type Settings as GradingSettings } from "@/lib/grading";
 import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight } from "lucide-react";
 import { TermsSection } from "@/components/TermsSection";
@@ -96,14 +97,14 @@ function SettingsPage() {
     if (existing) {
       const { error } = await supabase.from("settings").update(payload).eq("id", existing.id);
       if (error) {
-        toast.error(error.message);
+        toast.error(safeMsg(error));
         setBusy(false);
         return;
       }
     } else {
       const { error } = await supabase.from("settings").insert(payload);
       if (error) {
-        toast.error(error.message);
+        toast.error(safeMsg(error));
         setBusy(false);
         return;
       }
@@ -127,7 +128,7 @@ function SettingsPage() {
     setSwitching(false);
     setConfirmSwitch(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(safeMsg(error));
       return;
     }
     setProfile({ ...profile, role: otherRole });
