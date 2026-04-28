@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Protected } from "@/components/Protected";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/Logo";
+import bernieAmponsah from "@/assets/bernie-amponsah.jpg";
 import {
   GraduationCap,
   Users,
@@ -90,11 +91,13 @@ function AboutPage() {
 
       {/* Built by */}
       <Card className="mt-8 p-6 flex flex-col sm:flex-row gap-5 items-start">
-        <div className="h-16 w-16 rounded-full bg-primary-soft text-primary flex items-center justify-center text-xl font-bold flex-shrink-0">
-          T
-        </div>
+        <img
+          src={bernieAmponsah}
+          alt="Bernie Amponsah, builder of MarkBook"
+          className="h-24 w-24 rounded-full object-cover flex-shrink-0 border-2 border-primary-soft"
+        />
         <div>
-          <h3 className="font-semibold text-lg">Built by Teacher Name</h3>
+          <h3 className="font-semibold text-lg">Built by Bernie Amponsah</h3>
           <p className="text-sm text-muted-foreground">Computing Teacher</p>
           <p className="mt-3 text-sm italic text-foreground/80">
             "I built MarkBook because grading should be the easy part of teaching."
