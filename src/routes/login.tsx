@@ -71,6 +71,28 @@ function LoginPage() {
     }
   };
 
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      toast.error("Enter your email above first, then click Forgot password");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      toast.success("Password reset email sent", {
+        description: `Check ${email} for a link to reset your password.`,
+        duration: 8000,
+      });
+    } catch (err: any) {
+      toast.error(err.message ?? "Could not send reset email");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleGoogle = async () => {
     setBusy(true);
     try {
