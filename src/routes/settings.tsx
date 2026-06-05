@@ -185,8 +185,63 @@ function SettingsPage() {
         </p>
       </div>
 
-      {/* Role section */}
+      {/* Profile section */}
       <Card className="mt-8 p-6">
+        <div className="flex items-start gap-3">
+          <div className="h-10 w-10 rounded-md bg-primary-soft text-primary flex items-center justify-center flex-shrink-0">
+            <User className="h-5 w-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-semibold text-lg">Profile</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              View your email and update your name and subject preferences.
+            </p>
+
+            <div className="mt-5 space-y-4">
+              <div className="space-y-1.5">
+                <Label className="text-sm">Email address</Label>
+                <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                  <Mail className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-foreground">{user?.email ?? "—"}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-sm" htmlFor="full-name">Full name</Label>
+                <Input
+                  id="full-name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Your full name"
+                  maxLength={100}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-sm" htmlFor="subject-name">Subject name</Label>
+                <Input
+                  id="subject-name"
+                  value={subjectName}
+                  onChange={(e) => setSubjectName(e.target.value)}
+                  placeholder={profile?.role === "subject_teacher" ? "e.g. Mathematics" : "Optional — shown on your dashboard"}
+                  maxLength={100}
+                />
+                <p className="text-xs text-muted-foreground">
+                  This appears on your dashboard and printed summaries.
+                </p>
+              </div>
+
+              <Button onClick={saveProfile} disabled={profileBusy || !fullName.trim()}>
+                <Save className="h-4 w-4 mr-1.5" />
+                {profileBusy ? "Saving…" : "Save profile"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Role section */}
+      <Card className="mt-6 p-6">
         <div className="flex items-start gap-3">
           <div className="h-10 w-10 rounded-md bg-primary-soft text-primary flex items-center justify-center flex-shrink-0">
             <UserCog className="h-5 w-5" />
