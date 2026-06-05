@@ -78,15 +78,15 @@ export function InlineEdit({ value, onSave, className, inputClassName, maxLength
   }
 
   return (
-    <div className={"group flex items-center gap-1 " + (className ?? "")}>
+    <div className={"flex items-center gap-1 " + (className ?? "")}>
       <span className="truncate">{value}</span>
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="opacity-0 group-hover:opacity-100 transition rounded p-1 hover:bg-muted"
+        className="rounded p-1 hover:bg-muted text-muted-foreground hover:text-foreground transition"
         aria-label="Rename"
       >
-        <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+        <Pencil className="h-3.5 w-3.5" />
       </button>
     </div>
   );
