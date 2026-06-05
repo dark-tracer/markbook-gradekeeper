@@ -13,7 +13,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
 import { DEFAULT_SETTINGS, type Settings as GradingSettings } from "@/lib/grading";
-import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight } from "lucide-react";
+import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight, Mail, Save, User } from "lucide-react";
 import { TermsSection } from "@/components/TermsSection";
 
 export const Route = createFileRoute("/settings")({
@@ -46,6 +46,16 @@ function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [confirmSwitch, setConfirmSwitch] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [fullName, setFullName] = useState(profile?.full_name ?? "");
+  const [subjectName, setSubjectName] = useState(profile?.subject_name ?? "");
+  const [profileBusy, setProfileBusy] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setFullName(profile.full_name);
+      setSubjectName(profile.subject_name ?? "");
+    }
+  }, [profile]);
 
   useEffect(() => {
     if (!user) return;
@@ -135,6 +145,35 @@ function SettingsPage() {
     toast.success(`You are now signed in as a ${ROLE_LABEL[otherRole]}.`);
   };
 
+  const saveProfile = async () => {
+    if (!profile || !user) return;
+    const trimmedFullName = fullName.trim();
+    if (!trimmedFullName) {
+      toast.error("Full name is required");
+      return;
+    }
+    setProfileBusy(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: trimmedFullName,
+        subject_name: subjectName.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", user.id);
+    setProfileBusy(false);
+    if (error) {
+      toast.error(safeMsg(error));
+      return;
+    }
+    setProfile({
+      ...profile,
+      full_name: trimmedFullName,
+      subject_name: subjectName.trim() || null,
+    });
+    toast.success("Profile saved");
+  };
+
   if (loading) return <div className="text-muted-foreground">Loading…</div>;
 
   return (
@@ -146,8 +185,63 @@ function SettingsPage() {
         </p>
       </div>
 
-      {/* Role section */}
+      {/* Profile section */}
       <Card className="mt-8 p-6">
+        <div className="flex items-start gap-3">
+          <div className="h-10 w-10 rounded-md bg-primary-soft text-primary flex items-center justify-center flex-shrink-0">
+            <User className="h-5 w-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-semibold text-lg">Profile</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              View your email and update your name and subject preferences.
+            </p>
+
+            <div className="mt-5 space-y-4">
+              <div className="space-y-1.5">
+                <Label className="text-sm">Email address</Label>
+                <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                  <Mail className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-foreground">{user?.email ?? "—"}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-sm" htmlFor="full-name">Full name</Label>
+                <Input
+                  id="full-name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Your full name"
+                  maxLength={100}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-sm" htmlFor="subject-name">Subject name</Label>
+                <Input
+                  id="subject-name"
+                  value={subjectName}
+                  onChange={(e) => setSubjectName(e.target.value)}
+                  placeholder={profile?.role === "subject_teacher" ? "e.g. Mathematics" : "Optional — shown on your dashboard"}
+                  maxLength={100}
+                />
+                <p className="text-xs text-muted-foreground">
+                  This appears on your dashboard and printed summaries.
+                </p>
+              </div>
+
+              <Button onClick={saveProfile} disabled={profileBusy || !fullName.trim()}>
+                <Save className="h-4 w-4 mr-1.5" />
+                {profileBusy ? "Saving…" : "Save profile"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Role section */}
+      <Card className="mt-6 p-6">
         <div className="flex items-start gap-3">
           <div className="h-10 w-10 rounded-md bg-primary-soft text-primary flex items-center justify-center flex-shrink-0">
             <UserCog className="h-5 w-5" />
