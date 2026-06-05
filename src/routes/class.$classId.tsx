@@ -657,8 +657,9 @@ function ClassDetailPage() {
                     </Button>
                     <button
                       onClick={() => setConfirmDeleteStudent(s)}
-                      className="opacity-0 group-hover:opacity-100 transition rounded p-1.5 hover:bg-destructive/10 text-destructive"
+                      className="rounded p-1.5 hover:bg-destructive/10 text-destructive transition"
                       aria-label="Delete student"
+                      title="Delete student"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
