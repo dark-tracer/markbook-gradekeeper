@@ -13,7 +13,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
 import { DEFAULT_SETTINGS, type Settings as GradingSettings } from "@/lib/grading";
-import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight, Mail, Save } from "lucide-react";
+import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight, Mail, Save, User } from "lucide-react";
 import { TermsSection } from "@/components/TermsSection";
 
 export const Route = createFileRoute("/settings")({
