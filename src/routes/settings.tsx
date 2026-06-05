@@ -145,6 +145,35 @@ function SettingsPage() {
     toast.success(`You are now signed in as a ${ROLE_LABEL[otherRole]}.`);
   };
 
+  const saveProfile = async () => {
+    if (!profile || !user) return;
+    const trimmedFullName = fullName.trim();
+    if (!trimmedFullName) {
+      toast.error("Full name is required");
+      return;
+    }
+    setProfileBusy(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: trimmedFullName,
+        subject_name: subjectName.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", user.id);
+    setProfileBusy(false);
+    if (error) {
+      toast.error(safeMsg(error));
+      return;
+    }
+    setProfile({
+      ...profile,
+      full_name: trimmedFullName,
+      subject_name: subjectName.trim() || null,
+    });
+    toast.success("Profile saved");
+  };
+
   if (loading) return <div className="text-muted-foreground">Loading…</div>;
 
   return (
