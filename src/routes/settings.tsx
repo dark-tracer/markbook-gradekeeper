@@ -46,6 +46,16 @@ function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [confirmSwitch, setConfirmSwitch] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [fullName, setFullName] = useState(profile?.full_name ?? "");
+  const [subjectName, setSubjectName] = useState(profile?.subject_name ?? "");
+  const [profileBusy, setProfileBusy] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setFullName(profile.full_name);
+      setSubjectName(profile.subject_name ?? "");
+    }
+  }, [profile]);
 
   useEffect(() => {
     if (!user) return;
