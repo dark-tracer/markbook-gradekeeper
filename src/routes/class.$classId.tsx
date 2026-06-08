@@ -156,6 +156,73 @@ function ClassDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, user?.id]);
 
+  // ---- Activity counts ----
+  const isClassTeacherRole = profile?.role === "class_teacher";
+  const subjectScopeForActivity = isClassTeacherRole ? activeSubject : null;
+
+  const loadActivity = async () => {
+    if (students.length === 0) {
+      setActivity({});
+      return;
+    }
+    const ids = students.map((s) => s.id);
+    let scoresQ = supabase
+      .from("score_entries")
+      .select("student_id, category")
+      .in("student_id", ids);
+    let examQ = supabase
+      .from("exam_scores")
+      .select("student_id")
+      .in("student_id", ids);
+    if (isClassTeacherRole) {
+      if (subjectScopeForActivity) {
+        scoresQ = scoresQ.eq("subject_id", subjectScopeForActivity);
+        examQ = examQ.eq("subject_id", subjectScopeForActivity);
+      }
+      // else: aggregate across all subjects
+    } else {
+      scoresQ = scoresQ.is("subject_id", null);
+      examQ = examQ.is("subject_id", null);
+    }
+    const [{ data: scores }, { data: exams }] = await Promise.all([scoresQ, examQ]);
+    const map: Record<string, StudentActivity> = {};
+    ids.forEach((id) => (map[id] = emptyActivity()));
+    (scores ?? []).forEach((s: any) => {
+      const a = map[s.student_id];
+      if (!a) return;
+      if (s.category === "homework") a.homework++;
+      else if (s.category === "classwork") a.classwork++;
+      else if (s.category === "class_test") a.class_test++;
+    });
+    (exams ?? []).forEach((e: any) => {
+      const a = map[e.student_id];
+      if (a) a.examDone = true;
+    });
+    setActivity(map);
+  };
+
+  useEffect(() => {
+    void loadActivity();
+    if (students.length === 0) return;
+    const channel = supabase
+      .channel(`class-activity-${classId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "score_entries" },
+        () => void loadActivity(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "exam_scores" },
+        () => void loadActivity(),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [students, activeSubject, isClassTeacherRole]);
+
   // ---- CLASS rename ----
   const renameClass = async (name: string) => {
     const { error } = await supabase.from("classes").update({ name }).eq("id", classId);
