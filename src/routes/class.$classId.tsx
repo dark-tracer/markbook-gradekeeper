@@ -23,6 +23,10 @@ import {
   RefreshCw,
   Download,
   Upload,
+  BookOpen,
+  ClipboardList,
+  Award,
+  Check,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import {
@@ -37,6 +41,15 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { MarksDialog } from "@/components/MarksDialog";
 import { calculateResult, DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
+import {
+  emptyActivity,
+  computeClassMaxes,
+  studentStatus,
+  countCellClass,
+  type StudentActivity,
+  type StudentStatus,
+} from "@/lib/activity";
+import { ActivitySummaryPanel } from "@/components/ActivitySummaryPanel";
 
 export const Route = createFileRoute("/class/$classId")({
   component: () => (
@@ -89,6 +102,8 @@ function ClassDetailPage() {
   const [resetting, setResetting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importPreview, setImportPreview] = useState<string[] | null>(null);
+  const [activity, setActivity] = useState<Record<string, StudentActivity>>({});
+  const [statusFilter, setStatusFilter] = useState<"all" | "behind" | "not_started">("all");
 
   const isClassTeacher = profile?.role === "class_teacher";
 
@@ -140,6 +155,73 @@ function ClassDetailPage() {
     void loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, user?.id]);
+
+  // ---- Activity counts ----
+  const isClassTeacherRole = profile?.role === "class_teacher";
+  const subjectScopeForActivity = isClassTeacherRole ? activeSubject : null;
+
+  const loadActivity = async () => {
+    if (students.length === 0) {
+      setActivity({});
+      return;
+    }
+    const ids = students.map((s) => s.id);
+    let scoresQ = supabase
+      .from("score_entries")
+      .select("student_id, category")
+      .in("student_id", ids);
+    let examQ = supabase
+      .from("exam_scores")
+      .select("student_id")
+      .in("student_id", ids);
+    if (isClassTeacherRole) {
+      if (subjectScopeForActivity) {
+        scoresQ = scoresQ.eq("subject_id", subjectScopeForActivity);
+        examQ = examQ.eq("subject_id", subjectScopeForActivity);
+      }
+      // else: aggregate across all subjects
+    } else {
+      scoresQ = scoresQ.is("subject_id", null);
+      examQ = examQ.is("subject_id", null);
+    }
+    const [{ data: scores }, { data: exams }] = await Promise.all([scoresQ, examQ]);
+    const map: Record<string, StudentActivity> = {};
+    ids.forEach((id) => (map[id] = emptyActivity()));
+    (scores ?? []).forEach((s: any) => {
+      const a = map[s.student_id];
+      if (!a) return;
+      if (s.category === "homework") a.homework++;
+      else if (s.category === "classwork") a.classwork++;
+      else if (s.category === "class_test") a.class_test++;
+    });
+    (exams ?? []).forEach((e: any) => {
+      const a = map[e.student_id];
+      if (a) a.examDone = true;
+    });
+    setActivity(map);
+  };
+
+  useEffect(() => {
+    void loadActivity();
+    if (students.length === 0) return;
+    const channel = supabase
+      .channel(`class-activity-${classId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "score_entries" },
+        () => void loadActivity(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "exam_scores" },
+        () => void loadActivity(),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [students, activeSubject, isClassTeacherRole]);
 
   // ---- CLASS rename ----
   const renameClass = async (name: string) => {
@@ -423,8 +505,23 @@ function ClassDetailPage() {
     return r ? Number(r.final_grade) : null;
   };
 
+  const classMaxes = useMemo(
+    () => computeClassMaxes(students.map((s) => activity[s.id] ?? emptyActivity())),
+    [students, activity],
+  );
+
+  const statusFor = (sid: string): StudentStatus =>
+    studentStatus(activity[sid] ?? emptyActivity(), classMaxes);
+
   const visible = useMemo(() => {
     let arr = students.filter((s) => s.name.toLowerCase().includes(search.toLowerCase().trim()));
+    if (statusFilter !== "all") {
+      arr = arr.filter((s) => {
+        const st = statusFor(s.id);
+        if (statusFilter === "not_started") return st === "not_started";
+        return st === "behind" || st === "not_started";
+      });
+    }
     arr = [...arr].sort((a, b) => {
       if (sort === "az") return a.name.localeCompare(b.name);
       if (sort === "za") return b.name.localeCompare(a.name);
@@ -437,9 +534,17 @@ function ClassDetailPage() {
     });
     return arr;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [students, search, sort, results, subjectScope]);
+  }, [students, search, sort, results, subjectScope, statusFilter, activity, classMaxes]);
 
   const noSubjectsYet = isClassTeacher && subjects.length === 0;
+
+  const summaryStudents = useMemo(
+    () => students.map((s) => ({ id: s.id, name: s.name, activity: activity[s.id] ?? emptyActivity() })),
+    [students, activity],
+  );
+  const activeSubjectName = isClassTeacher
+    ? subjects.find((s) => s.id === activeSubject)?.subject_name ?? null
+    : null;
 
   return (
     <>
@@ -558,7 +663,16 @@ function ClassDetailPage() {
         </div>
       )}
 
-      {/* Sort + search */}
+      {/* Activity summary panel (collapsible) */}
+      {students.length > 0 && (!isClassTeacher || activeSubject) && (
+        <ActivitySummaryPanel
+          className={klass?.name ?? "class"}
+          students={summaryStudents}
+          subjectLabel={activeSubjectName}
+        />
+      )}
+
+      {/* Sort + search + status filter */}
       <div className="mt-6 flex items-center gap-3 flex-wrap">
         <div className="relative flex-1 min-w-[200px] max-w-xs">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -585,10 +699,45 @@ function ClassDetailPage() {
             </button>
           ))}
         </div>
+        <div className="inline-flex rounded-md border bg-card p-1 gap-1">
+          {([
+            { k: "all", label: "All Students" },
+            { k: "behind", label: "Behind" },
+            { k: "not_started", label: "Not Started" },
+          ] as const).map((f) => (
+            <button
+              key={f.k}
+              onClick={() => setStatusFilter(f.k)}
+              className={
+                "px-3 py-1.5 text-xs font-medium rounded transition " +
+                (statusFilter === f.k
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted")
+              }
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {/* Legend */}
+      {students.length > 0 && (
+        <div className="mt-3 flex items-center gap-4 flex-wrap text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Up to date
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Behind classmates
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-destructive" /> No entries recorded
+          </span>
+        </div>
+      )}
+
       {/* Students list */}
-      <div className="mt-6">
+      <div className="mt-4">
         {loading ? (
           <div className="text-muted-foreground">Loading…</div>
         ) : noSubjectsYet ? (
@@ -618,13 +767,70 @@ function ClassDetailPage() {
             <ul className="divide-y">
               {visible.map((s) => {
                 const g = gradeFor(s.id);
+                const a = activity[s.id] ?? emptyActivity();
+                const st = statusFor(s.id);
+                const badge =
+                  st === "up_to_date"
+                    ? { text: "Up to Date", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30" }
+                    : st === "not_started"
+                      ? { text: "Not Started", cls: "bg-destructive/15 text-destructive border-destructive/30" }
+                      : { text: "Behind", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30" };
                 return (
                   <li
                     key={s.id}
-                    className="flex items-center gap-4 px-4 py-3 hover:bg-muted/40 transition group"
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition group flex-wrap md:flex-nowrap"
                   >
                     <div className="min-w-0 flex-1">
                       <InlineEdit value={s.name} onSave={(v) => renameStudent(s.id, v)} />
+                      {/* Mobile activity counts */}
+                      <div className="mt-1 flex items-center gap-3 text-xs md:hidden">
+                        <span className="inline-flex items-center gap-1">
+                          <Pencil className="h-3 w-3 text-sky-500" />
+                          <span className={countCellClass(a.homework, classMaxes.homework)}>{a.homework}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <BookOpen className="h-3 w-3 text-indigo-500" />
+                          <span className={countCellClass(a.classwork, classMaxes.classwork)}>{a.classwork}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <ClipboardList className="h-3 w-3 text-violet-500" />
+                          <span className={countCellClass(a.class_test, classMaxes.class_test)}>{a.class_test}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Award className="h-3 w-3 text-amber-500" />
+                          {a.examDone ? (
+                            <Check className="h-3 w-3 text-emerald-500" />
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                    {/* Desktop activity counts */}
+                    <div
+                      className="hidden md:flex items-center gap-3 text-xs tabular-nums"
+                      title="Homework / Classwork / Tests / Exam"
+                    >
+                      <span className="inline-flex items-center gap-1 w-10 justify-end">
+                        <Pencil className="h-3 w-3 text-sky-500" />
+                        <span className={countCellClass(a.homework, classMaxes.homework)}>{a.homework}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 w-10 justify-end">
+                        <BookOpen className="h-3 w-3 text-indigo-500" />
+                        <span className={countCellClass(a.classwork, classMaxes.classwork)}>{a.classwork}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 w-10 justify-end">
+                        <ClipboardList className="h-3 w-3 text-violet-500" />
+                        <span className={countCellClass(a.class_test, classMaxes.class_test)}>{a.class_test}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 w-10 justify-end">
+                        <Award className="h-3 w-3 text-amber-500" />
+                        {a.examDone ? (
+                          <Check className="h-3 w-3 text-emerald-500" />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </span>
                     </div>
                     <div
                       className={
@@ -634,6 +840,14 @@ function ClassDetailPage() {
                     >
                       {g != null ? g.toFixed(1) : "—"}
                     </div>
+                    <span
+                      className={
+                        "hidden lg:inline-flex items-center text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border " +
+                        badge.cls
+                      }
+                    >
+                      {badge.text}
+                    </span>
                     <Button
                       size="sm"
                       variant="outline"

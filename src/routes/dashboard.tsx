@@ -10,7 +10,7 @@ import { InlineEdit } from "@/components/InlineEdit";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
-import { Plus, Trash2, Users, ArrowRight } from "lucide-react";
+import { Plus, Trash2, Users, ArrowRight, Pencil, BookOpen, ClipboardList, Award } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -36,11 +36,19 @@ type ClassRow = {
   student_count?: number;
 };
 
+type ClassActivity = {
+  homework: number;
+  classwork: number;
+  class_test: number;
+  examDone: boolean;
+};
+
 type Term = { id: string; term_name: string; academic_year: string; is_active: boolean };
 
 function DashboardPage() {
   const { user, profile } = useAuth();
   const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [activity, setActivity] = useState<Record<string, ClassActivity>>({});
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -85,6 +93,62 @@ function DashboardPage() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  const loadActivity = async (classIds: string[]) => {
+    if (classIds.length === 0) {
+      setActivity({});
+      return;
+    }
+    const { data: studs } = await supabase
+      .from("students")
+      .select("id, class_id")
+      .in("class_id", classIds);
+    const map: Record<string, ClassActivity> = {};
+    classIds.forEach((id) => (map[id] = { homework: 0, classwork: 0, class_test: 0, examDone: false }));
+    const sidToClass = new Map<string, string>();
+    (studs ?? []).forEach((s: any) => sidToClass.set(s.id, s.class_id));
+    const sids = (studs ?? []).map((s: any) => s.id);
+    if (sids.length > 0) {
+      const [{ data: scores }, { data: exams }] = await Promise.all([
+        supabase.from("score_entries").select("student_id, category").in("student_id", sids),
+        supabase.from("exam_scores").select("student_id").in("student_id", sids),
+      ]);
+      (scores ?? []).forEach((s: any) => {
+        const cid = sidToClass.get(s.student_id);
+        if (!cid || !map[cid]) return;
+        if (s.category === "homework") map[cid].homework++;
+        else if (s.category === "classwork") map[cid].classwork++;
+        else if (s.category === "class_test") map[cid].class_test++;
+      });
+      (exams ?? []).forEach((e: any) => {
+        const cid = sidToClass.get(e.student_id);
+        if (cid && map[cid]) map[cid].examDone = true;
+      });
+    }
+    setActivity(map);
+  };
+
+  useEffect(() => {
+    const ids = classes.map((c) => c.id);
+    void loadActivity(ids);
+    if (ids.length === 0) return;
+    const channel = supabase
+      .channel("dash-activity")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "score_entries" },
+        () => void loadActivity(ids),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "exam_scores" },
+        () => void loadActivity(ids),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [classes]);
 
   const create = async () => {
     const name = newName.trim();
@@ -197,6 +261,42 @@ function DashboardPage() {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
+                {(() => {
+                  const a = activity[c.id] ?? { homework: 0, classwork: 0, class_test: 0, examDone: false };
+                  return (
+                    <div className="mt-3 flex items-center gap-3 flex-wrap text-xs">
+                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Homework entries">
+                        <Pencil className="h-3.5 w-3.5 text-sky-500" />
+                        <span className="font-semibold text-foreground tabular-nums">{a.homework}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Classwork entries">
+                        <BookOpen className="h-3.5 w-3.5 text-indigo-500" />
+                        <span className="font-semibold text-foreground tabular-nums">{a.classwork}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Class test entries">
+                        <ClipboardList className="h-3.5 w-3.5 text-violet-500" />
+                        <span className="font-semibold text-foreground tabular-nums">{a.class_test}</span>
+                      </span>
+                      <span
+                        className={
+                          "inline-flex items-center gap-1 " +
+                          (a.examDone
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-muted-foreground")
+                        }
+                        title="Exam status"
+                      >
+                        <Award className="h-3.5 w-3.5" />
+                        <span className="font-semibold tabular-nums">{a.examDone ? "Done" : "Pending"}</span>
+                      </span>
+                      {profile?.role === "class_teacher" && (
+                        <span className="ml-auto text-[10px] uppercase tracking-wider text-muted-foreground">
+                          All Subjects
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
                 <Link
                   to="/class/$classId"
                   params={{ classId: c.id }}
