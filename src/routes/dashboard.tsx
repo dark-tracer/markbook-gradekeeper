@@ -261,6 +261,42 @@ function DashboardPage() {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
+                {(() => {
+                  const a = activity[c.id] ?? { homework: 0, classwork: 0, class_test: 0, examDone: false };
+                  return (
+                    <div className="mt-3 flex items-center gap-3 flex-wrap text-xs">
+                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Homework entries">
+                        <Pencil className="h-3.5 w-3.5 text-sky-500" />
+                        <span className="font-semibold text-foreground tabular-nums">{a.homework}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Classwork entries">
+                        <BookOpen className="h-3.5 w-3.5 text-indigo-500" />
+                        <span className="font-semibold text-foreground tabular-nums">{a.classwork}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Class test entries">
+                        <ClipboardList className="h-3.5 w-3.5 text-violet-500" />
+                        <span className="font-semibold text-foreground tabular-nums">{a.class_test}</span>
+                      </span>
+                      <span
+                        className={
+                          "inline-flex items-center gap-1 " +
+                          (a.examDone
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-muted-foreground")
+                        }
+                        title="Exam status"
+                      >
+                        <Award className="h-3.5 w-3.5" />
+                        <span className="font-semibold tabular-nums">{a.examDone ? "Done" : "Pending"}</span>
+                      </span>
+                      {profile?.role === "class_teacher" && (
+                        <span className="ml-auto text-[10px] uppercase tracking-wider text-muted-foreground">
+                          All Subjects
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
                 <Link
                   to="/class/$classId"
                   params={{ classId: c.id }}
