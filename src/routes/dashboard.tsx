@@ -36,11 +36,19 @@ type ClassRow = {
   student_count?: number;
 };
 
+type ClassActivity = {
+  homework: number;
+  classwork: number;
+  class_test: number;
+  examDone: boolean;
+};
+
 type Term = { id: string; term_name: string; academic_year: string; is_active: boolean };
 
 function DashboardPage() {
   const { user, profile } = useAuth();
   const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [activity, setActivity] = useState<Record<string, ClassActivity>>({});
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
