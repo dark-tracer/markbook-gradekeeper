@@ -10,7 +10,7 @@ import { InlineEdit } from "@/components/InlineEdit";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
-import { Plus, Trash2, Users, ArrowRight } from "lucide-react";
+import { Plus, Trash2, Users, ArrowRight, Pencil, BookOpen, ClipboardList, Award } from "lucide-react";
 import {
   Dialog,
   DialogContent,
