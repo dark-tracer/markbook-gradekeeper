@@ -505,8 +505,23 @@ function ClassDetailPage() {
     return r ? Number(r.final_grade) : null;
   };
 
+  const classMaxes = useMemo(
+    () => computeClassMaxes(students.map((s) => activity[s.id] ?? emptyActivity())),
+    [students, activity],
+  );
+
+  const statusFor = (sid: string): StudentStatus =>
+    studentStatus(activity[sid] ?? emptyActivity(), classMaxes);
+
   const visible = useMemo(() => {
     let arr = students.filter((s) => s.name.toLowerCase().includes(search.toLowerCase().trim()));
+    if (statusFilter !== "all") {
+      arr = arr.filter((s) => {
+        const st = statusFor(s.id);
+        if (statusFilter === "not_started") return st === "not_started";
+        return st === "behind" || st === "not_started";
+      });
+    }
     arr = [...arr].sort((a, b) => {
       if (sort === "az") return a.name.localeCompare(b.name);
       if (sort === "za") return b.name.localeCompare(a.name);
@@ -519,9 +534,17 @@ function ClassDetailPage() {
     });
     return arr;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [students, search, sort, results, subjectScope]);
+  }, [students, search, sort, results, subjectScope, statusFilter, activity, classMaxes]);
 
   const noSubjectsYet = isClassTeacher && subjects.length === 0;
+
+  const summaryStudents = useMemo(
+    () => students.map((s) => ({ id: s.id, name: s.name, activity: activity[s.id] ?? emptyActivity() })),
+    [students, activity],
+  );
+  const activeSubjectName = isClassTeacher
+    ? subjects.find((s) => s.id === activeSubject)?.subject_name ?? null
+    : null;
 
   return (
     <>
