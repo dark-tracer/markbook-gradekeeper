@@ -94,6 +94,62 @@ function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  const loadActivity = async (classIds: string[]) => {
+    if (classIds.length === 0) {
+      setActivity({});
+      return;
+    }
+    const { data: studs } = await supabase
+      .from("students")
+      .select("id, class_id")
+      .in("class_id", classIds);
+    const map: Record<string, ClassActivity> = {};
+    classIds.forEach((id) => (map[id] = { homework: 0, classwork: 0, class_test: 0, examDone: false }));
+    const sidToClass = new Map<string, string>();
+    (studs ?? []).forEach((s: any) => sidToClass.set(s.id, s.class_id));
+    const sids = (studs ?? []).map((s: any) => s.id);
+    if (sids.length > 0) {
+      const [{ data: scores }, { data: exams }] = await Promise.all([
+        supabase.from("score_entries").select("student_id, category").in("student_id", sids),
+        supabase.from("exam_scores").select("student_id").in("student_id", sids),
+      ]);
+      (scores ?? []).forEach((s: any) => {
+        const cid = sidToClass.get(s.student_id);
+        if (!cid || !map[cid]) return;
+        if (s.category === "homework") map[cid].homework++;
+        else if (s.category === "classwork") map[cid].classwork++;
+        else if (s.category === "class_test") map[cid].class_test++;
+      });
+      (exams ?? []).forEach((e: any) => {
+        const cid = sidToClass.get(e.student_id);
+        if (cid && map[cid]) map[cid].examDone = true;
+      });
+    }
+    setActivity(map);
+  };
+
+  useEffect(() => {
+    const ids = classes.map((c) => c.id);
+    void loadActivity(ids);
+    if (ids.length === 0) return;
+    const channel = supabase
+      .channel("dash-activity")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "score_entries" },
+        () => void loadActivity(ids),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "exam_scores" },
+        () => void loadActivity(ids),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [classes]);
+
   const create = async () => {
     const name = newName.trim();
     if (!name) {
