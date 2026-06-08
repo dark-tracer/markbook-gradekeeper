@@ -102,6 +102,8 @@ function ClassDetailPage() {
   const [resetting, setResetting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importPreview, setImportPreview] = useState<string[] | null>(null);
+  const [activity, setActivity] = useState<Record<string, StudentActivity>>({});
+  const [statusFilter, setStatusFilter] = useState<"all" | "behind" | "not_started">("all");
 
   const isClassTeacher = profile?.role === "class_teacher";
 
