@@ -663,7 +663,16 @@ function ClassDetailPage() {
         </div>
       )}
 
-      {/* Sort + search */}
+      {/* Activity summary panel (collapsible) */}
+      {students.length > 0 && (!isClassTeacher || activeSubject) && (
+        <ActivitySummaryPanel
+          className={klass?.name ?? "class"}
+          students={summaryStudents}
+          subjectLabel={activeSubjectName}
+        />
+      )}
+
+      {/* Sort + search + status filter */}
       <div className="mt-6 flex items-center gap-3 flex-wrap">
         <div className="relative flex-1 min-w-[200px] max-w-xs">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -690,10 +699,45 @@ function ClassDetailPage() {
             </button>
           ))}
         </div>
+        <div className="inline-flex rounded-md border bg-card p-1 gap-1">
+          {([
+            { k: "all", label: "All Students" },
+            { k: "behind", label: "Behind" },
+            { k: "not_started", label: "Not Started" },
+          ] as const).map((f) => (
+            <button
+              key={f.k}
+              onClick={() => setStatusFilter(f.k)}
+              className={
+                "px-3 py-1.5 text-xs font-medium rounded transition " +
+                (statusFilter === f.k
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted")
+              }
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {/* Legend */}
+      {students.length > 0 && (
+        <div className="mt-3 flex items-center gap-4 flex-wrap text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Up to date
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Behind classmates
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-destructive" /> No entries recorded
+          </span>
+        </div>
+      )}
+
       {/* Students list */}
-      <div className="mt-6">
+      <div className="mt-4">
         {loading ? (
           <div className="text-muted-foreground">Loading…</div>
         ) : noSubjectsYet ? (
@@ -723,13 +767,70 @@ function ClassDetailPage() {
             <ul className="divide-y">
               {visible.map((s) => {
                 const g = gradeFor(s.id);
+                const a = activity[s.id] ?? emptyActivity();
+                const st = statusFor(s.id);
+                const badge =
+                  st === "up_to_date"
+                    ? { text: "Up to Date", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30" }
+                    : st === "not_started"
+                      ? { text: "Not Started", cls: "bg-destructive/15 text-destructive border-destructive/30" }
+                      : { text: "Behind", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30" };
                 return (
                   <li
                     key={s.id}
-                    className="flex items-center gap-4 px-4 py-3 hover:bg-muted/40 transition group"
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition group flex-wrap md:flex-nowrap"
                   >
                     <div className="min-w-0 flex-1">
                       <InlineEdit value={s.name} onSave={(v) => renameStudent(s.id, v)} />
+                      {/* Mobile activity counts */}
+                      <div className="mt-1 flex items-center gap-3 text-xs md:hidden">
+                        <span className="inline-flex items-center gap-1">
+                          <Pencil className="h-3 w-3 text-sky-500" />
+                          <span className={countCellClass(a.homework, classMaxes.homework)}>{a.homework}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <BookOpen className="h-3 w-3 text-indigo-500" />
+                          <span className={countCellClass(a.classwork, classMaxes.classwork)}>{a.classwork}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <ClipboardList className="h-3 w-3 text-violet-500" />
+                          <span className={countCellClass(a.class_test, classMaxes.class_test)}>{a.class_test}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Award className="h-3 w-3 text-amber-500" />
+                          {a.examDone ? (
+                            <Check className="h-3 w-3 text-emerald-500" />
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                    {/* Desktop activity counts */}
+                    <div
+                      className="hidden md:flex items-center gap-3 text-xs tabular-nums"
+                      title="Homework / Classwork / Tests / Exam"
+                    >
+                      <span className="inline-flex items-center gap-1 w-10 justify-end">
+                        <Pencil className="h-3 w-3 text-sky-500" />
+                        <span className={countCellClass(a.homework, classMaxes.homework)}>{a.homework}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 w-10 justify-end">
+                        <BookOpen className="h-3 w-3 text-indigo-500" />
+                        <span className={countCellClass(a.classwork, classMaxes.classwork)}>{a.classwork}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 w-10 justify-end">
+                        <ClipboardList className="h-3 w-3 text-violet-500" />
+                        <span className={countCellClass(a.class_test, classMaxes.class_test)}>{a.class_test}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 w-10 justify-end">
+                        <Award className="h-3 w-3 text-amber-500" />
+                        {a.examDone ? (
+                          <Check className="h-3 w-3 text-emerald-500" />
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </span>
                     </div>
                     <div
                       className={
@@ -739,6 +840,14 @@ function ClassDetailPage() {
                     >
                       {g != null ? g.toFixed(1) : "—"}
                     </div>
+                    <span
+                      className={
+                        "hidden lg:inline-flex items-center text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border " +
+                        badge.cls
+                      }
+                    >
+                      {badge.text}
+                    </span>
                     <Button
                       size="sm"
                       variant="outline"
