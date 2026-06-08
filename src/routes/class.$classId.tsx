@@ -23,6 +23,10 @@ import {
   RefreshCw,
   Download,
   Upload,
+  BookOpen,
+  ClipboardList,
+  Award,
+  Check,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import {
@@ -37,6 +41,15 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { MarksDialog } from "@/components/MarksDialog";
 import { calculateResult, DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
+import {
+  emptyActivity,
+  computeClassMaxes,
+  studentStatus,
+  countCellClass,
+  type StudentActivity,
+  type StudentStatus,
+} from "@/lib/activity";
+import { ActivitySummaryPanel } from "@/components/ActivitySummaryPanel";
 
 export const Route = createFileRoute("/class/$classId")({
   component: () => (
