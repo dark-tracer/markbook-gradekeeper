@@ -46,8 +46,11 @@ export function MarksDialog({
   const [entries, setEntries] = useState<DBEntry[]>([]);
   const [examScore, setExamScore] = useState<string>("");
   const [examId, setExamId] = useState<string | null>(null);
+  const [midtermA, setMidtermA] = useState<string>("");
+  const [midtermB, setMidtermB] = useState<string>("");
+  const [midtermId, setMidtermId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<{ id: string; type: "entry" | "exam" } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; type: "entry" | "exam" | "midterm" } | null>(null);
 
   // For new entry inputs per category
   const [newScore, setNewScore] = useState<Record<string, string>>({});
@@ -71,6 +74,20 @@ export function MarksDialog({
     } else {
       setExamScore("");
       setExamId(null);
+    }
+
+    let mq = supabase.from("midterm_scores").select("*").eq("student_id", studentId);
+    if (subjectId) mq = mq.eq("subject_id", subjectId);
+    else mq = mq.is("subject_id", null);
+    const { data: mdata } = await mq.maybeSingle();
+    if (mdata) {
+      setMidtermA(String(mdata.section_a));
+      setMidtermB(String(mdata.section_b));
+      setMidtermId(mdata.id);
+    } else {
+      setMidtermA("");
+      setMidtermB("");
+      setMidtermId(null);
     }
     setLoading(false);
   };
@@ -118,7 +135,7 @@ export function MarksDialog({
       const { error } = await supabase.from("score_entries").delete().eq("id", confirmDelete.id);
       if (error) toast.error(safeMsg(error));
       else toast.success("Entry deleted");
-    } else {
+    } else if (confirmDelete.type === "exam") {
       const { error } = await supabase.from("exam_scores").delete().eq("id", confirmDelete.id);
       if (error) toast.error(safeMsg(error));
       else {
@@ -126,9 +143,53 @@ export function MarksDialog({
         setExamId(null);
         setExamScore("");
       }
+    } else {
+      const { error } = await supabase.from("midterm_scores").delete().eq("id", confirmDelete.id);
+      if (error) toast.error(safeMsg(error));
+      else {
+        toast.success("Midterm score deleted");
+        setMidtermId(null);
+        setMidtermA("");
+        setMidtermB("");
+      }
     }
     setConfirmDelete(null);
     void load();
+  };
+
+  const saveMidterm = async () => {
+    const a = parseFloat(midtermA);
+    const b = parseFloat(midtermB);
+    if (!isFinite(a) || a < 0 || a > 40) {
+      toast.error("Section A must be between 0 and 40");
+      return;
+    }
+    if (!isFinite(b) || b < 0 || b > 60) {
+      toast.error("Section B must be between 0 and 60");
+      return;
+    }
+    if (midtermId) {
+      const { error } = await supabase
+        .from("midterm_scores")
+        .update({ section_a: a, section_b: b })
+        .eq("id", midtermId);
+      if (error) {
+        toast.error(safeMsg(error));
+        return;
+      }
+    } else {
+      const { data, error } = await supabase
+        .from("midterm_scores")
+        .insert({ student_id: studentId, subject_id: subjectId, section_a: a, section_b: b })
+        .select("id")
+        .single();
+      if (error) {
+        toast.error(safeMsg(error));
+        return;
+      }
+      setMidtermId(data.id);
+    }
+    toast.success(`Midterm saved: ${a + b}/100`);
   };
 
   const saveExam = async () => {
@@ -311,6 +372,57 @@ export function MarksDialog({
                   )}
                 </div>
               </section>
+
+              <section>
+                <h4 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground mb-2">
+                  Midterm Exam (Section A /40 + Section B /60 = 100)
+                </h4>
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <label className="text-xs text-muted-foreground">Section A (/40)</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={40}
+                      step="0.5"
+                      value={midtermA}
+                      onChange={(e) => setMidtermA(e.target.value)}
+                      placeholder="0–40"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="text-xs text-muted-foreground">Section B (/60)</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={60}
+                      step="0.5"
+                      value={midtermB}
+                      onChange={(e) => setMidtermB(e.target.value)}
+                      placeholder="0–60"
+                    />
+                  </div>
+                  <Button variant="outline" size="sm" onClick={saveMidterm}>
+                    Save midterm
+                  </Button>
+                  {midtermId && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setConfirmDelete({ id: midtermId, type: "midterm" })}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+                {(midtermA !== "" || midtermB !== "") && (
+                  <div className="text-xs text-muted-foreground mt-2">
+                    Total: {((parseFloat(midtermA) || 0) + (parseFloat(midtermB) || 0)).toFixed(1)} / 100
+                  </div>
+                )}
+              </section>
+
             </div>
           )}
 

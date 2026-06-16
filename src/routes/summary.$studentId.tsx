@@ -31,6 +31,7 @@ function SummaryPage() {
   const [subjectName, setSubjectName] = useState<string | null>(null);
   const [entries, setEntries] = useState<ScoreEntry[]>([]);
   const [examScore, setExamScore] = useState<number | null>(null);
+  const [midterm, setMidterm] = useState<{ a: number; b: number } | null>(null);
   const [settings, setSettings] = useState<GradingSettings>(DEFAULT_SETTINGS);
   const [remarks, setRemarks] = useState("");
   const [term, setTerm] = useState<{ term_name: string; academic_year: string } | null>(null);
@@ -80,6 +81,12 @@ function SummaryPage() {
       else xq = xq.is("subject_id", null);
       const { data: xs } = await xq.maybeSingle();
       setExamScore(xs ? Number(xs.score) : null);
+
+      let mq = supabase.from("midterm_scores").select("section_a, section_b").eq("student_id", studentId);
+      if (subjectId) mq = mq.eq("subject_id", subjectId);
+      else mq = mq.is("subject_id", null);
+      const { data: ms } = await mq.maybeSingle();
+      setMidterm(ms ? { a: Number(ms.section_a), b: Number(ms.section_b) } : null);
 
       const { data: sett } = await supabase.from("settings").select("*").eq("user_id", user.id).maybeSingle();
       if (sett) {
@@ -222,6 +229,26 @@ function SummaryPage() {
               </div>
             </div>
           </div>
+
+          {midterm && (
+            <div className="mt-3 border rounded-lg p-4">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">Midterm Exam / 100</div>
+              <div className="mt-2 grid grid-cols-3 gap-3 text-sm">
+                <div>
+                  <div className="text-xs text-muted-foreground">Section A</div>
+                  <div className="text-lg font-semibold tabular-nums">{midterm.a.toFixed(1)} <span className="text-xs text-muted-foreground">/ 40</span></div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">Section B</div>
+                  <div className="text-lg font-semibold tabular-nums">{midterm.b.toFixed(1)} <span className="text-xs text-muted-foreground">/ 60</span></div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">Total</div>
+                  <div className="text-lg font-bold tabular-nums">{(midterm.a + midterm.b).toFixed(1)} <span className="text-xs text-muted-foreground">/ 100</span></div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div
             className={
