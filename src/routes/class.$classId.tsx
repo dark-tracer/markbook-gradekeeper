@@ -40,6 +40,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { MarksDialog } from "@/components/MarksDialog";
+import { serializeMidtermCsv, parseMidtermCsv } from "@/lib/midtermCsv";
 import { calculateResult, DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
 import {
   emptyActivity,
@@ -380,6 +381,147 @@ function ClassDetailPage() {
     void loadAll();
   };
 
+  // ---- MIDTERM EXPORT / IMPORT ----
+  const midtermSubjectId: string | null = isClassTeacher ? activeSubject : null;
+  const canMidterm = !isClassTeacher || !!activeSubject;
+
+  const exportMidterm = async () => {
+    if (students.length === 0) {
+      toast.error("No students in this class");
+      return;
+    }
+    const ids = students.map((s) => s.id);
+    let q = supabase
+      .from("midterm_scores")
+      .select("student_id, section_a, section_b")
+      .in("student_id", ids);
+    q = midtermSubjectId ? q.eq("subject_id", midtermSubjectId) : q.is("subject_id", null);
+    const [{ data: scores, error }, { data: term }] = await Promise.all([
+      q,
+      supabase
+        .from("academic_terms")
+        .select("term_name, academic_year")
+        .eq("user_id", user!.id)
+        .eq("is_active", true)
+        .maybeSingle(),
+    ]);
+    if (error) return toast.error(safeMsg(error));
+    const map = new Map<string, { a: number; b: number }>();
+    ((scores ?? []) as any[]).forEach((r) =>
+      map.set(r.student_id, { a: Number(r.section_a), b: Number(r.section_b) }),
+    );
+    const subjName =
+      isClassTeacher && activeSubject
+        ? subjects.find((s) => s.id === activeSubject)?.subject_name ?? ""
+        : "";
+    const csv = serializeMidtermCsv(
+      {
+        academicYear: term?.academic_year ?? "",
+        term: term?.term_name ?? "",
+        examCategory: `MID-TERM ${term?.term_name ?? ""}`.trim(),
+        className: klass?.name ?? "",
+        subject: subjName,
+      },
+      students.map((s) => {
+        const m = map.get(s.id);
+        return {
+          studentId: s.id,
+          studentName: s.name,
+          sectionA: m ? m.a : null,
+          sectionB: m ? m.b : null,
+        };
+      }),
+    );
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safe = (s: string) => s.toLowerCase().replace(/[^\w]+/g, "_").replace(/^_|_$/g, "");
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    a.href = url;
+    a.download = `midterm_${safe(klass?.name ?? "class")}${subjName ? "_" + safe(subjName) : ""}_${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success("Midterm CSV exported");
+  };
+
+  const importMidtermFile = async (file: File) => {
+    if (!canMidterm) {
+      toast.error("Select a subject first");
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = parseMidtermCsv(text);
+      if (parsed.rows.length === 0) {
+        toast.error("No midterm rows found in the file");
+        return;
+      }
+      const validIds = new Set(students.map((s) => s.id));
+      const upserts: any[] = [];
+      let skipped = 0;
+      for (const r of parsed.rows) {
+        if (!validIds.has(r.studentId)) {
+          skipped++;
+          continue;
+        }
+        const a = r.sectionA;
+        const b = r.sectionB;
+        // Skip rows with no scores at all
+        if (a === null && b === null) continue;
+        if (a !== null && (a < 0 || a > 40)) {
+          toast.error(`Section A out of range (0-40) for ${r.studentName || r.studentId}`);
+          return;
+        }
+        if (b !== null && (b < 0 || b > 60)) {
+          toast.error(`Section B out of range (0-60) for ${r.studentName || r.studentId}`);
+          return;
+        }
+        upserts.push({
+          student_id: r.studentId,
+          subject_id: midtermSubjectId,
+          section_a: a ?? 0,
+          section_b: b ?? 0,
+        });
+      }
+      if (upserts.length === 0) {
+        toast.error("No matching students with scores to import");
+        return;
+      }
+      // Upsert one-by-one (no unique constraint covers both null and non-null cleanly)
+      let ok = 0;
+      for (const row of upserts) {
+        // Find existing
+        let existQ = supabase
+          .from("midterm_scores")
+          .select("id")
+          .eq("student_id", row.student_id);
+        existQ = row.subject_id
+          ? existQ.eq("subject_id", row.subject_id)
+          : existQ.is("subject_id", null);
+        const { data: existing } = await existQ.maybeSingle();
+        if (existing?.id) {
+          const { error } = await supabase
+            .from("midterm_scores")
+            .update({ section_a: row.section_a, section_b: row.section_b })
+            .eq("id", existing.id);
+          if (!error) ok++;
+        } else {
+          const { error } = await supabase.from("midterm_scores").insert(row);
+          if (!error) ok++;
+        }
+      }
+      toast.success(
+        `Imported ${ok} midterm record${ok === 1 ? "" : "s"}` +
+          (skipped ? ` · ${skipped} skipped (unknown student id)` : ""),
+      );
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not read the file");
+    }
+  };
+
+
   // ---- BATCH operations (apply to current subject scope) ----
   const calculateAll = async () => {
     if (students.length === 0) {
@@ -633,6 +775,30 @@ function ClassDetailPage() {
           >
             <Calculator className="h-4 w-4 mr-1.5" />
             {calculating ? "Calculating…" : "Calculate All"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={exportMidterm}
+            disabled={calculating || resetting}
+            title="Download midterm scores as CSV (Section A/B)"
+          >
+            <Download className="h-4 w-4 mr-1.5" /> Midterm CSV
+          </Button>
+          <Button size="sm" variant="outline" asChild disabled={calculating || resetting}>
+            <label className="cursor-pointer">
+              <Upload className="h-4 w-4 mr-1.5" /> Import Midterm
+              <input
+                type="file"
+                accept=".csv"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void importMidtermFile(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
           </Button>
           <div className="flex-1" />
           <Button
