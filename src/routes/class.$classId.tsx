@@ -776,6 +776,30 @@ function ClassDetailPage() {
             <Calculator className="h-4 w-4 mr-1.5" />
             {calculating ? "Calculating…" : "Calculate All"}
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={exportMidterm}
+            disabled={calculating || resetting}
+            title="Download midterm scores as CSV (Section A/B)"
+          >
+            <Download className="h-4 w-4 mr-1.5" /> Midterm CSV
+          </Button>
+          <Button size="sm" variant="outline" asChild disabled={calculating || resetting}>
+            <label className="cursor-pointer">
+              <Upload className="h-4 w-4 mr-1.5" /> Import Midterm
+              <input
+                type="file"
+                accept=".csv"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void importMidtermFile(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </Button>
           <div className="flex-1" />
           <Button
             size="sm"
