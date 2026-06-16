@@ -372,6 +372,57 @@ export function MarksDialog({
                   )}
                 </div>
               </section>
+
+              <section>
+                <h4 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground mb-2">
+                  Midterm Exam (Section A /40 + Section B /60 = 100)
+                </h4>
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <label className="text-xs text-muted-foreground">Section A (/40)</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={40}
+                      step="0.5"
+                      value={midtermA}
+                      onChange={(e) => setMidtermA(e.target.value)}
+                      placeholder="0–40"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="text-xs text-muted-foreground">Section B (/60)</label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={60}
+                      step="0.5"
+                      value={midtermB}
+                      onChange={(e) => setMidtermB(e.target.value)}
+                      placeholder="0–60"
+                    />
+                  </div>
+                  <Button variant="outline" size="sm" onClick={saveMidterm}>
+                    Save midterm
+                  </Button>
+                  {midtermId && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setConfirmDelete({ id: midtermId, type: "midterm" })}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+                {(midtermA !== "" || midtermB !== "") && (
+                  <div className="text-xs text-muted-foreground mt-2">
+                    Total: {((parseFloat(midtermA) || 0) + (parseFloat(midtermB) || 0)).toFixed(1)} / 100
+                  </div>
+                )}
+              </section>
+
             </div>
           )}
 
