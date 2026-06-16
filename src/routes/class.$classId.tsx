@@ -40,6 +40,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { MarksDialog } from "@/components/MarksDialog";
+import { serializeMidtermCsv, parseMidtermCsv } from "@/lib/midtermCsv";
 import { calculateResult, DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
 import {
   emptyActivity,
