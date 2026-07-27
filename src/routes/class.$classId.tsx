@@ -500,17 +500,48 @@ function ClassDetailPage() {
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const lines: string[] = [];
-    lines.push(`academic_year,${esc(term?.academic_year ?? "")}`);
-    lines.push(`term,${esc(term?.term_name ?? "")}`);
-    lines.push(`class,${esc(klass?.name ?? "")}`);
-    lines.push(`subject,${esc(subjName)}`);
+    lines.push(
+      "academic_year_id,academic_year,term,exam_category,class_id,class_name,division,subject_id,subject_name,branch_scope_id,branch_scope_name,max_class_mark,max_exam_mark",
+    );
+    lines.push(
+      [
+        "",
+        esc(term?.academic_year ?? ""),
+        esc(term?.term_name ?? ""),
+        esc("END OF TERM EXAMS"),
+        esc(klass?.id ?? ""),
+        esc(klass?.name ?? ""),
+        "",
+        esc(subjectId ?? ""),
+        esc(subjName),
+        "",
+        "",
+        "100",
+        "100",
+      ].join(","),
+    );
     lines.push("");
-    lines.push("NO,STUDENT_ID,STUDENT_NAME,CA_TOTAL (100),EXAM_TOTAL (100)");
+    lines.push(
+      "student_id,admission_number,roll_no,student_name,branch_id,branch_name,class_score_raw_100,exam_score_raw_100,attendance_status",
+    );
     students.forEach((s, i) => {
-      const ca = caMap.has(s.id) ? caMap.get(s.id)!.toFixed(2) : "";
-      const ex = examMap.has(s.id) ? examMap.get(s.id)!.toFixed(2) : "";
-      lines.push(`${i + 1},${esc(s.id)},${esc(s.name)},${ca},${ex}`);
+      const ca = caMap.has(s.id) ? Math.round(caMap.get(s.id)!) : "";
+      const ex = examMap.has(s.id) ? Math.round(examMap.get(s.id)!) : "";
+      lines.push(
+        [
+          esc(s.id),
+          "",
+          `G${i + 1}`,
+          esc(s.name),
+          "",
+          "",
+          ca,
+          ex,
+          "Present(P)",
+        ].join(","),
+      );
     });
+
     const csv = lines.join("\n");
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
