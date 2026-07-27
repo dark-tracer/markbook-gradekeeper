@@ -446,6 +446,87 @@ function ClassDetailPage() {
     toast.success("Midterm CSV exported");
   };
 
+  // ---- CA & EXAM TOTALS EXPORT ----
+  const exportCaExam = async () => {
+    if (students.length === 0) {
+      toast.error("No students in this class");
+      return;
+    }
+    const subjectId: string | null = isClassTeacher ? activeSubject : null;
+    if (isClassTeacher && !subjectId) {
+      toast.error("Select a subject first");
+      return;
+    }
+    const ids = students.map((s) => s.id);
+
+    let cq = supabase
+      .from("calculated_results")
+      .select("student_id, ca_total")
+      .in("student_id", ids);
+    cq = subjectId ? cq.eq("subject_id", subjectId) : cq.is("subject_id", null);
+
+    let eq2 = supabase
+      .from("exam_scores")
+      .select("student_id, score")
+      .in("student_id", ids);
+    eq2 = subjectId ? eq2.eq("subject_id", subjectId) : eq2.is("subject_id", null);
+
+    const [{ data: caRows, error: caErr }, { data: examRows, error: exErr }, { data: term }] =
+      await Promise.all([
+        cq,
+        eq2,
+        supabase
+          .from("academic_terms")
+          .select("term_name, academic_year")
+          .eq("user_id", user!.id)
+          .eq("is_active", true)
+          .maybeSingle(),
+      ]);
+    if (caErr) return toast.error(safeMsg(caErr));
+    if (exErr) return toast.error(safeMsg(exErr));
+
+    const caMap = new Map<string, number>();
+    ((caRows ?? []) as any[]).forEach((r) => caMap.set(r.student_id, Number(r.ca_total)));
+    const examMap = new Map<string, number>();
+    ((examRows ?? []) as any[]).forEach((r) => examMap.set(r.student_id, Number(r.score)));
+
+    const subjName =
+      isClassTeacher && activeSubject
+        ? subjects.find((s) => s.id === activeSubject)?.subject_name ?? ""
+        : "";
+
+    const esc = (v: string) => {
+      const s = String(v ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines: string[] = [];
+    lines.push(`academic_year,${esc(term?.academic_year ?? "")}`);
+    lines.push(`term,${esc(term?.term_name ?? "")}`);
+    lines.push(`class,${esc(klass?.name ?? "")}`);
+    lines.push(`subject,${esc(subjName)}`);
+    lines.push("");
+    lines.push("NO,STUDENT_ID,STUDENT_NAME,CA_TOTAL (100),EXAM_TOTAL (100)");
+    students.forEach((s, i) => {
+      const ca = caMap.has(s.id) ? caMap.get(s.id)!.toFixed(2) : "";
+      const ex = examMap.has(s.id) ? examMap.get(s.id)!.toFixed(2) : "";
+      lines.push(`${i + 1},${esc(s.id)},${esc(s.name)},${ca},${ex}`);
+    });
+    const csv = lines.join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safe = (s: string) => s.toLowerCase().replace(/[^\w]+/g, "_").replace(/^_|_$/g, "");
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    a.href = url;
+    a.download = `ca_exam_${safe(klass?.name ?? "class")}${subjName ? "_" + safe(subjName) : ""}_${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success("CA & Exam CSV exported");
+  };
+
   const importMidtermFile = async (file: File) => {
     if (!canMidterm) {
       toast.error("Select a subject first");
@@ -785,6 +866,16 @@ function ClassDetailPage() {
           >
             <Download className="h-4 w-4 mr-1.5" /> Midterm CSV
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={exportCaExam}
+            disabled={calculating || resetting}
+            title="Download CA totals (/100) and Exam totals (/100) as CSV"
+          >
+            <Download className="h-4 w-4 mr-1.5" /> CA & Exam CSV
+          </Button>
+
           <Button size="sm" variant="outline" asChild disabled={calculating || resetting}>
             <label className="cursor-pointer">
               <Upload className="h-4 w-4 mr-1.5" /> Import Midterm
