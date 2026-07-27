@@ -866,6 +866,16 @@ function ClassDetailPage() {
           >
             <Download className="h-4 w-4 mr-1.5" /> Midterm CSV
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={exportCaExam}
+            disabled={calculating || resetting}
+            title="Download CA totals (/100) and Exam totals (/100) as CSV"
+          >
+            <Download className="h-4 w-4 mr-1.5" /> CA & Exam CSV
+          </Button>
+
           <Button size="sm" variant="outline" asChild disabled={calculating || resetting}>
             <label className="cursor-pointer">
               <Upload className="h-4 w-4 mr-1.5" /> Import Midterm
