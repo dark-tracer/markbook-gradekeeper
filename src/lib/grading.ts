@@ -41,18 +41,18 @@ export function calculateResult(
   const exam_converted = (examScore ?? 0) * (settings.exam_percentage / 100);
   const final_grade = ca_converted + exam_converted;
   return {
-    classwork_converted: round2(classwork_converted),
-    classtest_converted: round2(classtest_converted),
-    homework_converted: round2(homework_converted),
-    ca_total: round2(ca_total),
-    ca_converted: round2(ca_converted),
-    exam_converted: round2(exam_converted),
-    final_grade: round2(final_grade),
+    classwork_converted: roundWhole(classwork_converted),
+    classtest_converted: roundWhole(classtest_converted),
+    homework_converted: roundWhole(homework_converted),
+    ca_total: roundWhole(ca_total),
+    ca_converted: roundWhole(ca_converted),
+    exam_converted: roundWhole(exam_converted),
+    final_grade: roundWhole(final_grade),
   };
 }
 
-function round2(n: number) {
-  return Math.round(n * 100) / 100;
+function roundWhole(n: number) {
+  return Math.round(n);
 }
 
 export function gradeColorClass(grade: number | null | undefined) {
