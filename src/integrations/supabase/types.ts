@@ -43,45 +43,75 @@ export type Database = {
       }
       calculated_results: {
         Row: {
+          best_classtest_entry_id: string | null
+          best_classwork_entry_id: string | null
+          best_homework_entry_id: string | null
           ca_converted: number
           ca_total: number
           calculated_at: string
           classtest_converted: number
           classwork_converted: number
-          exam_converted: number
-          final_grade: number
+          exam_converted: number | null
+          final_grade: number | null
           homework_converted: number
           id: string
           student_id: string
           subject_id: string | null
         }
         Insert: {
+          best_classtest_entry_id?: string | null
+          best_classwork_entry_id?: string | null
+          best_homework_entry_id?: string | null
           ca_converted?: number
           ca_total?: number
           calculated_at?: string
           classtest_converted?: number
           classwork_converted?: number
-          exam_converted?: number
-          final_grade?: number
+          exam_converted?: number | null
+          final_grade?: number | null
           homework_converted?: number
           id?: string
           student_id: string
           subject_id?: string | null
         }
         Update: {
+          best_classtest_entry_id?: string | null
+          best_classwork_entry_id?: string | null
+          best_homework_entry_id?: string | null
           ca_converted?: number
           ca_total?: number
           calculated_at?: string
           classtest_converted?: number
           classwork_converted?: number
-          exam_converted?: number
-          final_grade?: number
+          exam_converted?: number | null
+          final_grade?: number | null
           homework_converted?: number
           id?: string
           student_id?: string
           subject_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "calculated_results_best_classtest_entry_id_fkey"
+            columns: ["best_classtest_entry_id"]
+            isOneToOne: false
+            referencedRelation: "score_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calculated_results_best_classwork_entry_id_fkey"
+            columns: ["best_classwork_entry_id"]
+            isOneToOne: false
+            referencedRelation: "score_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calculated_results_best_homework_entry_id_fkey"
+            columns: ["best_homework_entry_id"]
+            isOneToOne: false
+            referencedRelation: "score_entries"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "calculated_results_student_id_fkey"
             columns: ["student_id"]

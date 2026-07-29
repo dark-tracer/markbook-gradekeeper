@@ -41,7 +41,15 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { MarksDialog } from "@/components/MarksDialog";
 import { serializeMidtermCsv, parseMidtermCsv } from "@/lib/midtermCsv";
-import { calculateResult, DEFAULT_SETTINGS, gradeColorClass, type Settings as GradingSettings } from "@/lib/grading";
+import {
+  calculateResult,
+  bestEntry,
+  missingCategoryMessage,
+  DEFAULT_SETTINGS,
+  gradeColorClass,
+  type Settings as GradingSettings,
+  type ScoreEntry,
+} from "@/lib/grading";
 import {
   emptyActivity,
   computeClassMaxes,
@@ -64,6 +72,15 @@ type Klass = { id: string; name: string };
 type Subject = { id: string; subject_name: string };
 type Student = { id: string; name: string };
 type Result = { student_id: string; subject_id: string | null; final_grade: number };
+type ResultFull = {
+  student_id: string;
+  subject_id: string | null;
+  final_grade: number | null;
+  best_classwork_entry_id: string | null;
+  best_classtest_entry_id: string | null;
+  best_homework_entry_id: string | null;
+};
+type FullEntry = ScoreEntry & { id: string };
 
 type Sort = "az" | "za" | "high" | "low";
 
@@ -84,6 +101,9 @@ function ClassDetailPage() {
   const [activeSubject, setActiveSubject] = useState<string | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [results, setResults] = useState<Result[]>([]);
+  const [resultsFull, setResultsFull] = useState<ResultFull[]>([]);
+  const [entriesByStudent, setEntriesByStudent] = useState<Record<string, FullEntry[]>>({});
+  const [skippedInfo, setSkippedInfo] = useState<{ calculated: number; skipped: { name: string; reason: string }[] } | null>(null);
   const [settings, setSettings] = useState<GradingSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -137,10 +157,13 @@ function ClassDetailPage() {
       const ids = (studs as Student[]).map((s) => s.id);
       const { data: realRes } = await supabase
         .from("calculated_results")
-        .select("student_id,subject_id,final_grade")
+        .select("student_id,subject_id,final_grade,best_classwork_entry_id,best_classtest_entry_id,best_homework_entry_id")
         .in("student_id", ids);
-      setResults((realRes as Result[]) ?? []);
+      const full = (realRes as ResultFull[]) ?? [];
+      setResultsFull(full);
+      setResults(full.map((r) => ({ student_id: r.student_id, subject_id: r.subject_id, final_grade: Number(r.final_grade ?? 0) })));
     } else {
+      setResultsFull([]);
       setResults([]);
     }
 
@@ -169,7 +192,7 @@ function ClassDetailPage() {
     const ids = students.map((s) => s.id);
     let scoresQ = supabase
       .from("score_entries")
-      .select("student_id, category")
+      .select("id, student_id, category, score, total_possible, subject_id")
       .in("student_id", ids);
     let examQ = supabase
       .from("exam_scores")
@@ -188,18 +211,23 @@ function ClassDetailPage() {
     const [{ data: scores }, { data: exams }] = await Promise.all([scoresQ, examQ]);
     const map: Record<string, StudentActivity> = {};
     ids.forEach((id) => (map[id] = emptyActivity()));
+    const entriesMap: Record<string, FullEntry[]> = {};
+    ids.forEach((id) => (entriesMap[id] = []));
     (scores ?? []).forEach((s: any) => {
       const a = map[s.student_id];
       if (!a) return;
       if (s.category === "homework") a.homework++;
       else if (s.category === "classwork") a.classwork++;
       else if (s.category === "class_test") a.class_test++;
+      const arr = entriesMap[s.student_id];
+      if (arr) arr.push({ id: s.id, category: s.category, score: Number(s.score), total_possible: Number(s.total_possible) });
     });
     (exams ?? []).forEach((e: any) => {
       const a = map[e.student_id];
       if (a) a.examDone = true;
     });
     setActivity(map);
+    setEntriesByStudent(entriesMap);
   };
 
   useEffect(() => {
@@ -688,14 +716,24 @@ function ClassDetailPage() {
 
       const inserts: any[] = [];
       const updates: { id: string; payload: any }[] = [];
+      const skipped: { name: string; reason: string }[] = [];
+      const nameMap = new Map(students.map((s) => [s.id, s.name]));
       for (const sid of ids) {
         const entries = byStudent.get(sid) ?? [];
         const exam = examMap.has(sid) ? examMap.get(sid)! : null;
         const r = calculateResult(entries, exam, settings);
+        if (r.status === "missing") {
+          skipped.push({
+            name: nameMap.get(sid) ?? sid,
+            reason: missingCategoryMessage(r.missing),
+          });
+          continue;
+        }
+        const { status: _s, hasExam: _h, ...fields } = r;
         const payload = {
           student_id: sid,
           subject_id: subjectScope,
-          ...r,
+          ...fields,
           calculated_at: new Date().toISOString(),
         };
         const ex = existingMap.get(sid);
@@ -712,8 +750,15 @@ function ClassDetailPage() {
         if (error) throw error;
       }
 
-      toast.success(`Grades calculated for ${ids.length} student${ids.length === 1 ? "" : "s"}.`);
+      const calculated = ids.length - skipped.length;
+      toast.success(
+        `Grades calculated for ${calculated} student${calculated === 1 ? "" : "s"}.` +
+          (skipped.length > 0
+            ? ` ${skipped.length} student${skipped.length === 1 ? "" : "s"} skipped due to missing entries.`
+            : ""),
+      );
       setConfirmCalcAll(false);
+      if (skipped.length > 0) setSkippedInfo({ calculated, skipped });
       await loadAll();
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to calculate grades");
@@ -757,6 +802,73 @@ function ClassDetailPage() {
       (x) => x.student_id === sid && (subjectScope ? x.subject_id === subjectScope : x.subject_id === null),
     );
     return r ? Number(r.final_grade) : null;
+  };
+
+  const storedResultFor = (sid: string): ResultFull | null => {
+    return (
+      resultsFull.find(
+        (x) => x.student_id === sid && (subjectScope ? x.subject_id === subjectScope : x.subject_id === null),
+      ) ?? null
+    );
+  };
+
+  const rowCalcInfo = (sid: string): {
+    missing: ScoreEntry["category"][];
+    outdated: boolean;
+  } => {
+    const entries = entriesByStudent[sid] ?? [];
+    const bestCw = bestEntry(entries, "classwork");
+    const bestCt = bestEntry(entries, "class_test");
+    const bestHw = bestEntry(entries, "homework");
+    const missing: ScoreEntry["category"][] = [];
+    if (!bestCw) missing.push("classwork");
+    if (!bestCt) missing.push("class_test");
+    if (!bestHw) missing.push("homework");
+    const stored = storedResultFor(sid);
+    let outdated = false;
+    if (stored && missing.length === 0) {
+      if (
+        (stored.best_classwork_entry_id && bestCw && stored.best_classwork_entry_id !== bestCw.id) ||
+        (stored.best_classtest_entry_id && bestCt && stored.best_classtest_entry_id !== bestCt.id) ||
+        (stored.best_homework_entry_id && bestHw && stored.best_homework_entry_id !== bestHw.id)
+      ) {
+        outdated = true;
+      }
+    }
+    return { missing, outdated };
+  };
+
+  const recalcOne = async (sid: string) => {
+    const entries = entriesByStudent[sid] ?? [];
+    // Load exam score for this student in scope
+    let exQ = supabase.from("exam_scores").select("score").eq("student_id", sid);
+    exQ = subjectScope ? exQ.eq("subject_id", subjectScope) : exQ.is("subject_id", null);
+    const { data: ex } = await exQ.maybeSingle();
+    const exam = ex ? Number(ex.score) : null;
+    const r = calculateResult(entries, exam, settings);
+    if (r.status === "missing") {
+      toast.error(missingCategoryMessage(r.missing));
+      return;
+    }
+    const { status: _s, hasExam: _h, ...fields } = r;
+    const payload = {
+      student_id: sid,
+      subject_id: subjectScope,
+      ...fields,
+      calculated_at: new Date().toISOString(),
+    };
+    let existQ = supabase.from("calculated_results").select("id").eq("student_id", sid);
+    existQ = subjectScope ? existQ.eq("subject_id", subjectScope) : existQ.is("subject_id", null);
+    const { data: existing } = await existQ.maybeSingle();
+    if (existing?.id) {
+      const { error } = await supabase.from("calculated_results").update(payload).eq("id", existing.id);
+      if (error) return toast.error(safeMsg(error));
+    } else {
+      const { error } = await supabase.from("calculated_results").insert(payload);
+      if (error) return toast.error(safeMsg(error));
+    }
+    toast.success("Grade recalculated");
+    await loadAll();
   };
 
   const classMaxes = useMemo(
@@ -1057,6 +1169,7 @@ function ClassDetailPage() {
                 const g = gradeFor(s.id);
                 const a = activity[s.id] ?? emptyActivity();
                 const st = statusFor(s.id);
+                const info = rowCalcInfo(s.id);
                 const badge =
                   st === "up_to_date"
                     ? { text: "Up to Date", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30" }
@@ -1066,8 +1179,9 @@ function ClassDetailPage() {
                 return (
                   <li
                     key={s.id}
-                    className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition group flex-wrap md:flex-nowrap"
+                    className="px-4 py-3 hover:bg-muted/40 transition group"
                   >
+                  <div className="flex items-center gap-3 flex-wrap md:flex-nowrap">
                     <div className="min-w-0 flex-1">
                       <InlineEdit value={s.name} onSave={(v) => renameStudent(s.id, v)} />
                       {/* Mobile activity counts */}
@@ -1165,6 +1279,20 @@ function ClassDetailPage() {
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
+                  </div>
+                  {info.missing.length > 0 && (
+                    <div className="mt-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                      {missingCategoryMessage(info.missing)}
+                    </div>
+                  )}
+                  {info.missing.length === 0 && info.outdated && (
+                    <div className="mt-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3">
+                      <span>A new best score has been detected. Recalculate to update this student's grade.</span>
+                      <Button size="sm" variant="outline" onClick={() => void recalcOne(s.id)}>
+                        <RefreshCw className="h-3.5 w-3.5 mr-1" /> Recalculate
+                      </Button>
+                    </div>
+                  )}
                   </li>
                 );
               })}

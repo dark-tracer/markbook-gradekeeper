@@ -162,18 +162,33 @@ function ClassSummaryPage() {
           exam,
           liveSettings,
         );
+        if (r.status !== "ok") {
+          return {
+            id: s.id,
+            name: s.name,
+            hasResults: false,
+            classwork: 0,
+            classtest: 0,
+            homework: 0,
+            ca_total: 0,
+            ca_converted: 0,
+            exam_raw: exam,
+            exam_converted: 0,
+            final_grade: 0,
+          };
+        }
         return {
           id: s.id,
           name: s.name,
-          hasResults,
+          hasResults: hasResults && r.final_grade != null,
           classwork: r.classwork_converted,
           classtest: r.classtest_converted,
           homework: r.homework_converted,
           ca_total: r.ca_total,
           ca_converted: r.ca_converted,
           exam_raw: exam,
-          exam_converted: r.exam_converted,
-          final_grade: r.final_grade,
+          exam_converted: r.exam_converted ?? 0,
+          final_grade: r.final_grade ?? 0,
         };
       });
 
