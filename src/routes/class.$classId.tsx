@@ -1392,6 +1392,32 @@ function ClassDetailPage() {
         onConfirm={() => { void resetAllScores(); }}
       />
 
+      <Dialog open={!!skippedInfo} onOpenChange={(o) => !o && setSkippedInfo(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Calculation complete</DialogTitle>
+            <DialogDescription>
+              Grades calculated for {skippedInfo?.calculated ?? 0} student{skippedInfo?.calculated === 1 ? "" : "s"}.
+              {" "}
+              {skippedInfo?.skipped.length ?? 0} student{skippedInfo?.skipped.length === 1 ? "" : "s"} skipped due to missing entries.
+            </DialogDescription>
+          </DialogHeader>
+          {skippedInfo && skippedInfo.skipped.length > 0 && (
+            <div className="max-h-64 overflow-auto rounded-md border bg-muted/30 p-3 text-sm space-y-1.5">
+              {skippedInfo.skipped.map((s, i) => (
+                <div key={i}>
+                  <span className="font-medium">{s.name}</span>
+                  <span className="text-muted-foreground"> — {s.reason}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setSkippedInfo(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {marksFor && (
         <MarksDialog
           open={!!marksFor}
