@@ -15,40 +15,111 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export type ScoreEntry = {
+  id?: string;
   category: "classwork" | "class_test" | "homework";
   score: number;
   total_possible: number;
 };
 
-function convertCategory(entries: ScoreEntry[], cat: ScoreEntry["category"], weight: number) {
-  const filtered = entries.filter((e) => e.category === cat);
-  const totalScore = filtered.reduce((s, e) => s + Number(e.score), 0);
-  const totalPossible = filtered.reduce((s, e) => s + Number(e.total_possible), 0);
-  if (totalPossible === 0) return 0;
-  return (totalScore / totalPossible) * weight;
+export const CATEGORY_LABEL: Record<ScoreEntry["category"], string> = {
+  classwork: "Classwork",
+  class_test: "Class Tests",
+  homework: "Homework",
+};
+
+export function bestEntry<T extends ScoreEntry>(
+  entries: T[],
+  cat: ScoreEntry["category"],
+): T | null {
+  const filtered = entries.filter(
+    (e) => e.category === cat && Number(e.total_possible) > 0,
+  );
+  if (filtered.length === 0) return null;
+  let best = filtered[0];
+  let bestPct = Number(best.score) / Number(best.total_possible);
+  for (let i = 1; i < filtered.length; i++) {
+    const e = filtered[i];
+    const p = Number(e.score) / Number(e.total_possible);
+    if (p > bestPct) {
+      bestPct = p;
+      best = e;
+    }
+  }
+  return best;
 }
+
+export type CalcOk = {
+  status: "ok";
+  classwork_converted: number;
+  classtest_converted: number;
+  homework_converted: number;
+  ca_total: number;
+  ca_converted: number;
+  exam_converted: number | null;
+  final_grade: number | null;
+  best_classwork_entry_id: string | null;
+  best_classtest_entry_id: string | null;
+  best_homework_entry_id: string | null;
+  hasExam: boolean;
+};
+export type CalcMissing = {
+  status: "missing";
+  missing: ScoreEntry["category"][];
+};
+export type CalcResult = CalcOk | CalcMissing;
 
 export function calculateResult(
   entries: ScoreEntry[],
   examScore: number | null,
   settings: Settings,
-) {
-  const classwork_converted = convertCategory(entries, "classwork", settings.classwork_weight);
-  const classtest_converted = convertCategory(entries, "class_test", settings.classtest_weight);
-  const homework_converted = convertCategory(entries, "homework", settings.homework_weight);
-  const ca_total = classwork_converted + classtest_converted + homework_converted;
+): CalcResult {
+  const bestCw = bestEntry(entries, "classwork");
+  const bestCt = bestEntry(entries, "class_test");
+  const bestHw = bestEntry(entries, "homework");
+
+  const missing: ScoreEntry["category"][] = [];
+  if (!bestCw) missing.push("classwork");
+  if (!bestCt) missing.push("class_test");
+  if (!bestHw) missing.push("homework");
+  if (missing.length > 0) return { status: "missing", missing };
+
+  const cw =
+    (Number(bestCw!.score) / Number(bestCw!.total_possible)) *
+    settings.classwork_weight;
+  const ct =
+    (Number(bestCt!.score) / Number(bestCt!.total_possible)) *
+    settings.classtest_weight;
+  const hw =
+    (Number(bestHw!.score) / Number(bestHw!.total_possible)) *
+    settings.homework_weight;
+  const ca_total = cw + ct + hw;
   const ca_converted = ca_total * (settings.ca_percentage / 100);
-  const exam_converted = (examScore ?? 0) * (settings.exam_percentage / 100);
-  const final_grade = ca_converted + exam_converted;
+  const hasExam = examScore != null;
+  const exam_converted = hasExam ? examScore! * (settings.exam_percentage / 100) : null;
+  const final_grade = hasExam ? ca_converted + (exam_converted ?? 0) : null;
+
   return {
-    classwork_converted: roundWhole(classwork_converted),
-    classtest_converted: roundWhole(classtest_converted),
-    homework_converted: roundWhole(homework_converted),
+    status: "ok",
+    classwork_converted: roundWhole(cw),
+    classtest_converted: roundWhole(ct),
+    homework_converted: roundWhole(hw),
     ca_total: roundWhole(ca_total),
     ca_converted: roundWhole(ca_converted),
-    exam_converted: roundWhole(exam_converted),
-    final_grade: roundWhole(final_grade),
+    exam_converted: exam_converted == null ? null : roundWhole(exam_converted),
+    final_grade: final_grade == null ? null : roundWhole(final_grade),
+    best_classwork_entry_id: bestCw!.id ?? null,
+    best_classtest_entry_id: bestCt!.id ?? null,
+    best_homework_entry_id: bestHw!.id ?? null,
+    hasExam,
   };
+}
+
+export function missingCategoryMessage(missing: ScoreEntry["category"][]): string {
+  if (missing.length === 1) {
+    return `Cannot calculate: no ${CATEGORY_LABEL[missing[0]]} entries recorded.`;
+  }
+  const labels = missing.map((m) => CATEGORY_LABEL[m]);
+  return `Cannot calculate: no ${labels.join(", ")} entries recorded.`;
 }
 
 function roundWhole(n: number) {

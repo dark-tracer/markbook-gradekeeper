@@ -348,9 +348,12 @@ function SettingsPage() {
         <Card className="p-6 lg:col-span-2 bg-primary-soft border-primary/20">
           <h3 className="font-semibold">Live preview</h3>
           <p className="text-sm text-muted-foreground mt-1">How the formula reads with your current values.</p>
-          <div className="mt-4 text-sm space-y-1.5">
+          <div className="mt-4 text-sm space-y-2 leading-relaxed">
+            <p>
+              For each category, MarkBook identifies your student's best scoring entry based on percentage performance and converts it to the category weight. This rewards consistent effort and ensures the strongest performance is always reflected in the final grade.
+            </p>
             <div>
-              CA = (Classwork × {s.classwork_weight}) + (Class Tests × {s.classtest_weight}) + (Homework × {s.homework_weight}) → out of 100
+              CA = (Best Classwork × {s.classwork_weight}) + (Best Class Test × {s.classtest_weight}) + (Best Homework × {s.homework_weight}) → out of 100
             </div>
             <div>Final = CA × {s.ca_percentage}% + Exam × {s.exam_percentage}%</div>
           </div>

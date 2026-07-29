@@ -13,8 +13,16 @@ import {
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
-import { Plus, Trash2 } from "lucide-react";
-import { calculateResult, type Settings as GradingSettings, type ScoreEntry as Entry } from "@/lib/grading";
+import { Plus, Trash2, Star } from "lucide-react";
+import {
+  calculateResult,
+  bestEntry,
+  missingCategoryMessage,
+  CATEGORY_LABEL,
+  type Settings as GradingSettings,
+  type ScoreEntry as Entry,
+} from "@/lib/grading";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Props = {
   studentId: string;
@@ -222,10 +230,15 @@ export function MarksDialog({
   const calculate = async () => {
     const examNum = examScore.trim() === "" ? null : parseFloat(examScore);
     const result = calculateResult(
-      entries.map((e) => ({ category: e.category, score: e.score, total_possible: e.total_possible })),
+      entries.map((e) => ({ id: e.id, category: e.category, score: e.score, total_possible: e.total_possible })),
       examNum,
       settings,
     );
+
+    if (result.status === "missing") {
+      toast.error(missingCategoryMessage(result.missing));
+      return;
+    }
 
     // Upsert
     const { data: existing } = subjectId
@@ -242,10 +255,11 @@ export function MarksDialog({
           .is("subject_id", null)
           .maybeSingle();
 
+    const { status: _s, hasExam: _h, ...resultFields } = result;
     const payload = {
       student_id: studentId,
       subject_id: subjectId,
-      ...result,
+      ...resultFields,
       calculated_at: new Date().toISOString(),
     };
     if (existing) {
@@ -261,7 +275,11 @@ export function MarksDialog({
         return;
       }
     }
-    toast.success(`Final grade: ${result.final_grade}`);
+    toast.success(
+      result.final_grade != null
+        ? `Final grade: ${result.final_grade}`
+        : `CA calculated. Exam score not yet recorded.`,
+    );
     onCalculated();
   };
 
@@ -282,6 +300,7 @@ export function MarksDialog({
             <div className="space-y-6">
               {CATS.map((cat) => {
                 const cEntries = entries.filter((e) => e.category === cat.key);
+                const best = bestEntry(cEntries, cat.key);
                 return (
                   <section key={cat.key}>
                     <h4 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground mb-2">
@@ -289,17 +308,41 @@ export function MarksDialog({
                     </h4>
                     {cEntries.length > 0 && (
                       <div className="space-y-1.5 mb-3">
-                        {cEntries.map((e) => (
+                        {cEntries.map((e) => {
+                          const isBest = best?.id === e.id;
+                          return (
                           <div
                             key={e.id}
-                            className="flex items-center justify-between bg-muted/40 rounded px-3 py-2 text-sm"
+                            className={
+                              "flex items-center justify-between rounded px-3 py-2 text-sm transition " +
+                              (isBest
+                                ? "bg-emerald-500/10 border border-emerald-500/40"
+                                : "bg-muted/40 opacity-60")
+                            }
                           >
-                            <span>
+                            <span className="flex items-center gap-2">
+                              {isBest && (
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Star className="h-3.5 w-3.5 text-emerald-600 fill-emerald-500" aria-label="Best entry" />
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      This entry was used in the grade calculation as the best score.
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                              )}
                               <span className="font-medium">{e.score}</span>
                               <span className="text-muted-foreground"> / {e.total_possible}</span>
-                              <span className="ml-3 text-xs text-muted-foreground">
+                              <span className="ml-2 text-xs text-muted-foreground">
                                 ({((Number(e.score) / Number(e.total_possible)) * 100).toFixed(1)}%)
                               </span>
+                              {isBest && (
+                                <span className="ml-2 text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold">
+                                  Best
+                                </span>
+                              )}
                             </span>
                             <button
                               onClick={() => setConfirmDelete({ id: e.id, type: "entry" })}
@@ -309,7 +352,13 @@ export function MarksDialog({
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
-                        ))}
+                          );
+                        })}
+                      </div>
+                    )}
+                    {cEntries.length === 0 && (
+                      <div className="mb-3 text-xs text-amber-700 dark:text-amber-400">
+                        No {CATEGORY_LABEL[cat.key]} entries yet — grade cannot be calculated until at least one is recorded.
                       </div>
                     )}
                     <div className="flex items-end gap-2">

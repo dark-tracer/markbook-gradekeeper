@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
 import { Sonner } from "@/components/Sonner";
 import { Printer, ArrowLeft } from "lucide-react";
-import { calculateResult, gradeColorClass, beceGrade, beceColorClass, type Settings as GradingSettings, DEFAULT_SETTINGS } from "@/lib/grading";
+import { calculateResult, bestEntry, gradeColorClass, beceGrade, beceColorClass, missingCategoryMessage, type Settings as GradingSettings, DEFAULT_SETTINGS } from "@/lib/grading";
+import { Star } from "lucide-react";
 
 type SearchParams = { subject?: string };
 
@@ -108,16 +109,23 @@ function SummaryPage() {
   if (loading) return <div className="p-10 text-muted-foreground">Loading…</div>;
 
   const result = calculateResult(
-    entries.map((e) => ({ category: e.category, score: e.score, total_possible: e.total_possible })),
+    entries.map((e) => ({ id: e.id, category: e.category, score: e.score, total_possible: e.total_possible })),
     examScore,
     settings,
   );
 
-  const cats: { key: ScoreEntry["category"]; label: string; weight: number; converted: number }[] = [
-    { key: "classwork", label: "Classwork", weight: settings.classwork_weight, converted: result.classwork_converted },
-    { key: "class_test", label: "Class Tests", weight: settings.classtest_weight, converted: result.classtest_converted },
-    { key: "homework", label: "Homework", weight: settings.homework_weight, converted: result.homework_converted },
+  const isMissing = result.status === "missing";
+  const cats: { key: ScoreEntry["category"]; label: string; weight: number; converted: number | null }[] = [
+    { key: "classwork", label: "Classwork", weight: settings.classwork_weight, converted: result.status === "ok" ? result.classwork_converted : null },
+    { key: "class_test", label: "Class Tests", weight: settings.classtest_weight, converted: result.status === "ok" ? result.classtest_converted : null },
+    { key: "homework", label: "Homework", weight: settings.homework_weight, converted: result.status === "ok" ? result.homework_converted : null },
   ];
+
+  const bestIds: Record<ScoreEntry["category"], string | null> = {
+    classwork: result.status === "ok" ? result.best_classwork_entry_id : (bestEntry(entries, "classwork")?.id ?? null),
+    class_test: result.status === "ok" ? result.best_classtest_entry_id : (bestEntry(entries, "class_test")?.id ?? null),
+    homework: result.status === "ok" ? result.best_homework_entry_id : (bestEntry(entries, "homework")?.id ?? null),
+  };
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -162,6 +170,13 @@ function SummaryPage() {
           </div>
         </div>
 
+        {/* Missing categories warning */}
+        {isMissing && (
+          <div className="mt-6 rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300">
+            {missingCategoryMessage((result as any).missing)}
+          </div>
+        )}
+
         {/* Marks table */}
         <div className="mt-8">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Marks breakdown</h2>
@@ -170,16 +185,18 @@ function SummaryPage() {
               <tr className="border-b text-left">
                 <th className="py-2 font-semibold">Category</th>
                 <th className="py-2 font-semibold">Entries</th>
-                <th className="py-2 text-right font-semibold">Average</th>
+                <th className="py-2 text-right font-semibold">Best</th>
                 <th className="py-2 text-right font-semibold">Weighted</th>
               </tr>
             </thead>
             <tbody>
               {cats.map((c) => {
                 const cEntries = entries.filter((e) => e.category === c.key);
-                const totalScore = cEntries.reduce((s, e) => s + Number(e.score), 0);
-                const totalPossible = cEntries.reduce((s, e) => s + Number(e.total_possible), 0);
-                const avg = totalPossible > 0 ? (totalScore / totalPossible) * 100 : null;
+                const bestId = bestIds[c.key];
+                const bestEntryRow = cEntries.find((e) => e.id === bestId) ?? null;
+                const bestPct = bestEntryRow
+                  ? (Number(bestEntryRow.score) / Number(bestEntryRow.total_possible)) * 100
+                  : null;
                 return (
                   <tr key={c.key} className="border-b align-top">
                     <td className="py-3 font-medium">
@@ -191,32 +208,42 @@ function SummaryPage() {
                         <em>No entries</em>
                       ) : (
                         <ul className="space-y-0.5">
-                          {cEntries.map((e) => (
-                            <li key={e.id}>
-                              {e.score} / {e.total_possible}
-                            </li>
-                          ))}
+                          {cEntries.map((e) => {
+                            const pct = (Number(e.score) / Number(e.total_possible)) * 100;
+                            const isBest = e.id === bestId;
+                            return (
+                              <li key={e.id} className={isBest ? "font-semibold text-foreground" : "opacity-70"}>
+                                {isBest && <Star className="inline h-3 w-3 mr-1 text-emerald-600 fill-emerald-500" aria-label="Best" />}
+                                {e.score} / {e.total_possible}
+                                <span className="ml-2 text-[11px]">({pct.toFixed(1)}%)</span>
+                                {isBest && <span className="ml-2 text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Best Score Used</span>}
+                              </li>
+                            );
+                          })}
                         </ul>
                       )}
                     </td>
                     <td className="py-3 text-right tabular-nums">
-                      {avg != null ? avg.toFixed(1) + "%" : "—"}
+                      {bestPct != null ? bestPct.toFixed(1) + "%" : "—"}
                     </td>
                     <td className="py-3 text-right tabular-nums font-medium">
-                      {c.converted.toFixed(2)}
+                      {c.converted != null ? c.converted.toFixed(2) : "—"}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          <div className="mt-2 text-xs text-muted-foreground italic">
+            Grade calculated using best score across all entries.
+          </div>
 
           <div className="mt-6 grid sm:grid-cols-2 gap-3">
             <div className="border rounded-lg p-4">
               <div className="text-xs uppercase tracking-wider text-muted-foreground">CA Total / 100</div>
-              <div className="text-2xl font-bold mt-1 tabular-nums">{result.ca_total.toFixed(2)}</div>
+              <div className="text-2xl font-bold mt-1 tabular-nums">{result.status === "ok" ? result.ca_total.toFixed(2) : "—"}</div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                CA converted ({settings.ca_percentage}%): <strong>{result.ca_converted.toFixed(2)}</strong>
+                CA converted ({settings.ca_percentage}%): <strong>{result.status === "ok" ? result.ca_converted.toFixed(2) : "—"}</strong>
               </div>
             </div>
             <div className="border rounded-lg p-4">
@@ -225,7 +252,7 @@ function SummaryPage() {
                 {examScore != null ? examScore.toFixed(1) : "—"}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                Exam converted ({settings.exam_percentage}%): <strong>{result.exam_converted.toFixed(2)}</strong>
+                Exam converted ({settings.exam_percentage}%): <strong>{result.status === "ok" && result.exam_converted != null ? result.exam_converted.toFixed(2) : "—"}</strong>
               </div>
             </div>
           </div>
@@ -253,23 +280,31 @@ function SummaryPage() {
           <div
             className={
               "mt-5 rounded-lg p-5 flex items-center justify-between " +
-              gradeColorClass(result.final_grade)
+              gradeColorClass(result.status === "ok" ? result.final_grade : null)
             }
           >
             <div>
               <div className="text-xs uppercase tracking-wider opacity-80">Final Grade</div>
               <div className="text-xs opacity-80 mt-0.5">out of 100</div>
             </div>
-            <div className="text-4xl font-bold tabular-nums">{result.final_grade.toFixed(1)}</div>
+            <div className="text-4xl font-bold tabular-nums">
+              {result.status === "ok" && result.final_grade != null ? result.final_grade.toFixed(1) : "—"}
+            </div>
           </div>
+          {result.status === "ok" && !result.hasExam && (
+            <div className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+              Exam score not yet recorded.
+            </div>
+          )}
 
           {(() => {
-            const bg = beceGrade(result.final_grade);
+            const fg = result.status === "ok" ? result.final_grade : null;
+            const bg = beceGrade(fg);
             return (
               <div
                 className={
                   "mt-3 rounded-lg p-4 flex items-center justify-between " +
-                  beceColorClass(result.final_grade)
+                  beceColorClass(fg)
                 }
               >
                 <div className="text-xs uppercase tracking-wider opacity-80">BECE Grade</div>
