@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { InlineEdit } from "@/components/InlineEdit";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { FullMarksDialog } from "@/components/FullMarksDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
 import {
@@ -125,6 +126,7 @@ function ClassDetailPage() {
   const [importPreview, setImportPreview] = useState<string[] | null>(null);
   const [activity, setActivity] = useState<Record<string, StudentActivity>>({});
   const [statusFilter, setStatusFilter] = useState<"all" | "behind" | "not_started">("all");
+  const [fullMarksCat, setFullMarksCat] = useState<"classwork" | "class_test" | "homework" | null>(null);
 
   const isClassTeacher = profile?.role === "class_teacher";
 
@@ -1071,6 +1073,26 @@ function ClassDetailPage() {
           subjectLabel={activeSubjectName}
         />
       )}
+
+      {students.length > 0 && (!isClassTeacher || activeSubject) && (
+        <div className="mt-6 flex items-center gap-2 flex-wrap">
+          <span className="text-xs uppercase tracking-wide text-muted-foreground mr-1">Full Marks:</span>
+          {(["classwork", "class_test", "homework"] as const).map((c) => (
+            <Button key={c} variant="outline" size="sm" onClick={() => setFullMarksCat(c)}>
+              <Award className="h-4 w-4" /> {c === "classwork" ? "Classwork" : c === "class_test" ? "Class Tests" : "Homework"}
+            </Button>
+          ))}
+        </div>
+      )}
+      <FullMarksDialog
+        open={!!fullMarksCat}
+        category={fullMarksCat}
+        studentIds={students.map((s) => s.id)}
+        subjectId={isClassTeacher ? activeSubject : null}
+        subjectLabel={activeSubjectName}
+        onClose={() => setFullMarksCat(null)}
+        onDone={() => void loadAll()}
+      />
 
       {/* Sort + search + status filter */}
       <div className="mt-6 flex items-center gap-3 flex-wrap">
