@@ -13,7 +13,7 @@ import {
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
-import { Plus, Trash2, Star } from "lucide-react";
+import { Plus, Trash2, Star, Pencil, Check, X } from "lucide-react";
 import {
   calculateResult,
   bestEntry,
@@ -59,6 +59,7 @@ export function MarksDialog({
   const [midtermId, setMidtermId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; type: "entry" | "exam" | "midterm" } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; score: string; total: string } | null>(null);
 
   // For new entry inputs per category
   const [newScore, setNewScore] = useState<Record<string, string>>({});
@@ -135,6 +136,28 @@ export function MarksDialog({
     setNewTotal((s) => ({ ...s, [cat]: "" }));
     toast.success("Score added");
     void load();
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    const score = parseFloat(editing.score);
+    const total = parseFloat(editing.total);
+    if (!isFinite(score) || score < 0 || !isFinite(total) || total <= 0 || score > total) {
+      toast.error("Enter a valid score not exceeding the total");
+      return;
+    }
+    const { error } = await supabase
+      .from("score_entries")
+      .update({ score, total_possible: total })
+      .eq("id", editing.id);
+    if (error) {
+      toast.error(safeMsg(error));
+      return;
+    }
+    toast.success("Entry updated");
+    setEditing(null);
+    void load();
+    onCalculated();
   };
 
   const deleteEntry = async () => {
@@ -344,6 +367,23 @@ export function MarksDialog({
                                 </span>
                               )}
                             </span>
+                            {editing?.id === e.id ? (
+                              <span className="flex items-center gap-1">
+                                <Input className="h-7 w-16" type="number" value={editing.score} onChange={(ev) => setEditing({ ...editing, score: ev.target.value })} />
+                                <span>/</span>
+                                <Input className="h-7 w-16" type="number" value={editing.total} onChange={(ev) => setEditing({ ...editing, total: ev.target.value })} />
+                                <button onClick={saveEdit} className="p-1 rounded hover:bg-muted" aria-label="Save"><Check className="h-3.5 w-3.5" /></button>
+                                <button onClick={() => setEditing(null)} className="p-1 rounded hover:bg-muted" aria-label="Cancel"><X className="h-3.5 w-3.5" /></button>
+                              </span>
+                            ) : (
+                            <span className="flex items-center">
+                            <button
+                              onClick={() => setEditing({ id: e.id, score: String(e.score), total: String(e.total_possible) })}
+                              className="hover:bg-muted p-1 rounded"
+                              aria-label="Edit entry"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
                             <button
                               onClick={() => setConfirmDelete({ id: e.id, type: "entry" })}
                               className="text-destructive hover:bg-destructive/10 p-1 rounded"
@@ -351,6 +391,8 @@ export function MarksDialog({
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
+                            </span>
+                            )}
                           </div>
                           );
                         })}
