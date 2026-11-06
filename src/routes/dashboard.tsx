@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { InlineEdit } from "@/components/InlineEdit";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { RecentEntriesPanel } from "@/components/RecentEntriesPanel";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
 import { Plus, Trash2, Users, ArrowRight, Pencil, BookOpen, ClipboardList, Award } from "lucide-react";
@@ -309,6 +310,13 @@ function DashboardPage() {
           </div>
         )}
       </div>
+
+      {!loading && classes.length > 0 && (
+        <RecentEntriesPanel
+          classes={classes.map((c) => ({ id: c.id, name: c.name }))}
+          onChanged={() => void loadActivity(classes.map((c) => c.id))}
+        />
+      )}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
