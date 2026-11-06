@@ -361,6 +361,9 @@ export function MarksDialog({
                               <span className="ml-2 text-xs text-muted-foreground">
                                 ({((Number(e.score) / Number(e.total_possible)) * 100).toFixed(1)}%)
                               </span>
+                              <span className="ml-2 text-xs text-muted-foreground" title={new Date(e.created_at).toLocaleString()}>
+                                · Added {new Date(e.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+                              </span>
                               {isBest && (
                                 <span className="ml-2 text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold">
                                   Best
