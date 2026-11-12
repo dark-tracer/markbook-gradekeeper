@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1794500805812,
+      "tag": "0000_reset_cw_hw",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794500819976,
+      "tag": "0001_reset_cw_hw_order",
+      "breakpoints": true
+    }
+  ]
+}

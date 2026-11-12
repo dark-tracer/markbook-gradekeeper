@@ -283,6 +283,7 @@ export function MarksDialog({
       student_id: studentId,
       subject_id: subjectId,
       ...resultFields,
+      is_outdated: false,
       calculated_at: new Date().toISOString(),
     };
     if (existing) {

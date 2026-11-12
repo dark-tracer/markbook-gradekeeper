@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { InlineEdit } from "@/components/InlineEdit";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FullMarksDialog } from "@/components/FullMarksDialog";
+import { ResetCwHwDialog } from "@/components/ResetCwHwDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
 import {
@@ -80,6 +81,7 @@ type ResultFull = {
   best_classwork_entry_id: string | null;
   best_classtest_entry_id: string | null;
   best_homework_entry_id: string | null;
+  is_outdated: boolean;
 };
 type FullEntry = ScoreEntry & { id: string };
 
@@ -120,6 +122,7 @@ function ClassDetailPage() {
   const [marksFor, setMarksFor] = useState<Student | null>(null);
   const [confirmCalcAll, setConfirmCalcAll] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [resetCwHwOpen, setResetCwHwOpen] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -159,7 +162,7 @@ function ClassDetailPage() {
       const ids = (studs as Student[]).map((s) => s.id);
       const { data: realRes } = await supabase
         .from("calculated_results")
-        .select("student_id,subject_id,final_grade,best_classwork_entry_id,best_classtest_entry_id,best_homework_entry_id")
+        .select("student_id,subject_id,final_grade,best_classwork_entry_id,best_classtest_entry_id,best_homework_entry_id,is_outdated")
         .in("student_id", ids);
       const full = (realRes as ResultFull[]) ?? [];
       setResultsFull(full);
@@ -736,6 +739,7 @@ function ClassDetailPage() {
           student_id: sid,
           subject_id: subjectScope,
           ...fields,
+          is_outdated: false,
           calculated_at: new Date().toISOString(),
         };
         const ex = existingMap.get(sid);
@@ -857,6 +861,7 @@ function ClassDetailPage() {
       student_id: sid,
       subject_id: subjectScope,
       ...fields,
+      is_outdated: false,
       calculated_at: new Date().toISOString(),
     };
     let existQ = supabase.from("calculated_results").select("id").eq("student_id", sid);
@@ -872,6 +877,9 @@ function ClassDetailPage() {
     toast.success("Grade recalculated");
     await loadAll();
   };
+
+  const outdatedCount = students.filter((st) => storedResultFor(st.id)?.is_outdated).length;
+  const studentIdList = useMemo(() => students.map((st) => st.id), [students]);
 
   const classMaxes = useMemo(
     () => computeClassMaxes(students.map((s) => activity[s.id] ?? emptyActivity())),
@@ -1039,6 +1047,15 @@ function ClassDetailPage() {
           <div className="flex-1" />
           <Button
             size="sm"
+            variant="outline"
+            className="border-amber-500/60 text-amber-700 hover:bg-amber-500/10 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+            onClick={() => setResetCwHwOpen(true)}
+            disabled={calculating || resetting}
+          >
+            <RefreshCw className="h-4 w-4 mr-1.5" /> Reset Classwork and Homework
+          </Button>
+          <Button
+            size="sm"
             variant="destructive"
             onClick={() => setConfirmResetAll(true)}
             disabled={calculating || resetting}
@@ -1046,6 +1063,12 @@ function ClassDetailPage() {
             <RefreshCw className="h-4 w-4 mr-1.5" />
             {resetting ? "Resetting…" : "Reset All Scores"}
           </Button>
+        </div>
+      )}
+
+      {outdatedCount > 0 && (
+        <div className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+          Classwork and Homework were reset. Grades for {outdatedCount} student{outdatedCount === 1 ? "" : "s"} are outdated. Recalculate to update them.
         </div>
       )}
 
@@ -1084,6 +1107,16 @@ function ClassDetailPage() {
           ))}
         </div>
       )}
+      <ResetCwHwDialog
+        open={resetCwHwOpen}
+        onOpenChange={setResetCwHwOpen}
+        classId={classId}
+        className={klass?.name ?? "this class"}
+        studentIds={studentIdList}
+        subjectId={isClassTeacher ? activeSubject : null}
+        subjectName={isClassTeacher ? activeSubjectName ?? null : null}
+        onDone={() => { void loadAll(); void loadActivity(); }}
+      />
       <FullMarksDialog
         open={!!fullMarksCat}
         category={fullMarksCat}
@@ -1256,10 +1289,16 @@ function ClassDetailPage() {
                         )}
                       </span>
                     </div>
+                    {storedResultFor(s.id)?.is_outdated && (
+                      <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap">
+                        Outdated. Recalculate required.
+                      </span>
+                    )}
                     <div
                       className={
                         "px-2.5 py-1 rounded text-sm font-semibold tabular-nums min-w-[64px] text-center " +
-                        gradeColorClass(g)
+                        gradeColorClass(g) +
+                        (storedResultFor(s.id)?.is_outdated ? " opacity-40" : "")
                       }
                     >
                       {g != null ? g.toFixed(1) : "—"}

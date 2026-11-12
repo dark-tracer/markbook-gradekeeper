@@ -55,6 +55,7 @@ export type Database = {
           final_grade: number | null
           homework_converted: number
           id: string
+          is_outdated: boolean
           student_id: string
           subject_id: string | null
         }
@@ -71,6 +72,7 @@ export type Database = {
           final_grade?: number | null
           homework_converted?: number
           id?: string
+          is_outdated?: boolean
           student_id: string
           subject_id?: string | null
         }
@@ -87,6 +89,7 @@ export type Database = {
           final_grade?: number | null
           homework_converted?: number
           id?: string
+          is_outdated?: boolean
           student_id?: string
           subject_id?: string | null
         }
@@ -448,7 +451,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      reset_classwork_homework: {
+        Args: { _categories: string[]; _class_id: string; _subject_id: string }
+        Returns: number
+      }
     }
     Enums: {
       app_role: "class_teacher" | "subject_teacher"

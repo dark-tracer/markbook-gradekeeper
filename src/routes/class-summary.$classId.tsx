@@ -119,7 +119,8 @@ function ClassSummaryPage() {
       let calcQ = supabase
         .from("calculated_results")
         .select("student_id,subject_id")
-        .in("student_id", ids);
+        .in("student_id", ids)
+        .eq("is_outdated", false);
 
       if (subjectId) {
         scoresQ = scoresQ.eq("subject_id", subjectId);
