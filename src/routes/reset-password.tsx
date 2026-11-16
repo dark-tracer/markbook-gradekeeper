@@ -10,6 +10,7 @@ import { Sonner } from "@/components/Sonner";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/reset-password")({
+  head: () => ({ meta: [{ title: 'Reset Password | MarkBook' }, { name: "description", content: 'Reset your MarkBook account password.' }, { property: "og:title", content: 'Reset Password | MarkBook' }, { property: "og:description", content: 'Reset your MarkBook account password.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: ResetPasswordPage,
 });
 

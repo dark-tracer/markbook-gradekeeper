@@ -15,6 +15,10 @@ import {
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
+      { property: "og:title", content: 'About MarkBook' },
+      { property: "og:description", content: 'Learn about MarkBook and its teacher gradebook.' },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "About MarkBook — Every mark, perfectly recorded." },
       {
         name: "description",

@@ -18,6 +18,7 @@ import {
 type SearchParams = { subject?: string };
 
 export const Route = createFileRoute("/class-summary/$classId")({
+  head: () => ({ meta: [{ title: 'Class Summary | MarkBook' }, { name: "description", content: 'View and print class grades, averages and positions.' }, { property: "og:title", content: 'Class Summary | MarkBook' }, { property: "og:description", content: 'View and print class grades, averages and positions.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   validateSearch: (search: Record<string, unknown>): SearchParams => ({
     subject: typeof search.subject === "string" ? search.subject : undefined,
   }),

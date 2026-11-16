@@ -24,6 +24,10 @@ import {
 export const Route = createFileRoute("/help")({
   head: () => ({
     meta: [
+      { property: "og:title", content: 'Help and Guide | MarkBook' },
+      { property: "og:description", content: 'Find guidance for recording marks and printing MarkBook reports.' },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Help & Guide — MarkBook" },
       {
         name: "description",

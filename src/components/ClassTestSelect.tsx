@@ -4,8 +4,12 @@ import { testOptions, type TestEntry } from '@/lib/classTests';
 export function useTestChoice(classId: string, subjectId: string | null) {
   const key = `markbook-test:${classId}:${subjectId ?? 'none'}`;
   const [test, setTest] = useState<number | null>(null);
-  useEffect(() => { const stored = sessionStorage.getItem(key); setTest(stored && Number(stored) > 0 ? Number(stored) : null); }, [key]);
-  const choose = (value: number | null) => { setTest(value); if (value !== null) sessionStorage.setItem(key, String(value)); };
+  useEffect(() => {
+    const sync = () => { const stored = sessionStorage.getItem(key); setTest(stored && Number(stored) > 0 ? Number(stored) : null); };
+    sync(); window.addEventListener('markbook-test-choice', sync);
+    return () => window.removeEventListener('markbook-test-choice', sync);
+  }, [key]);
+  const choose = (value: number | null) => { setTest(value); if (value !== null) sessionStorage.setItem(key, String(value)); window.dispatchEvent(new Event('markbook-test-choice')); };
   return [test, choose] as const;
 }
 export function ClassTestSelect({ entries, value, onChange, disabled = false }: { entries: Pick<TestEntry, 'test_number'>[]; value: number | null; onChange: (n: number) => void; disabled?: boolean }) {

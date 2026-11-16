@@ -23,6 +23,7 @@ import {
 
 
 export const Route = createFileRoute("/dashboard")({
+  head: () => ({ meta: [{ title: 'Classes | MarkBook' }, { name: "description", content: 'View your classes, recent marks and student activity.' }, { property: "og:title", content: 'Classes | MarkBook' }, { property: "og:description", content: 'View your classes, recent marks and student activity.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (
     <Protected>
       <DashboardPage />

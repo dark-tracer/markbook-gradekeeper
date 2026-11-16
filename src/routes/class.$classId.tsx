@@ -10,6 +10,7 @@ import { InlineEdit } from "@/components/InlineEdit";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FullMarksDialog } from "@/components/FullMarksDialog";
 import { ClassTestTools } from '@/components/ClassTestTools';
+import { BatchScoreDialog } from '@/components/BatchScoreDialog';
 import { ResetCwHwDialog } from "@/components/ResetCwHwDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
@@ -132,6 +133,7 @@ function ClassDetailPage() {
   const [activity, setActivity] = useState<Record<string, StudentActivity>>({});
   const [statusFilter, setStatusFilter] = useState<"all" | "behind" | "not_started">("all");
   const [fullMarksCat, setFullMarksCat] = useState<"classwork" | "class_test" | "homework" | null>(null);
+  const [batchMode, setBatchMode] = useState<'bulk' | 'exercise' | null>(null);
 
   const isClassTeacher = profile?.role === "class_teacher";
 
@@ -1101,6 +1103,8 @@ function ClassDetailPage() {
 
       {students.length > 0 && (!isClassTeacher || activeSubject) && (
         <div className="mt-6 flex items-center gap-2 flex-wrap">
+          <Button size="sm" onClick={() => setBatchMode('bulk')}><Plus className="h-4 w-4" />Bulk Entry</Button>
+          <Button size="sm" variant="secondary" onClick={() => setBatchMode('exercise')}><ClipboardList className="h-4 w-4" />Add Exercise</Button>
           <span className="text-xs uppercase tracking-wide text-muted-foreground mr-1">Full Marks:</span>
           {(["classwork", "class_test", "homework"] as const).map((c) => (
             <Button key={c} variant="outline" size="sm" onClick={() => setFullMarksCat(c)}>
@@ -1129,6 +1133,7 @@ function ClassDetailPage() {
         onClose={() => setFullMarksCat(null)}
         onDone={() => { void loadAll(); void loadActivity(); }}
       />
+      <BatchScoreDialog mode={batchMode} classId={classId} subjectId={subjectScope} subjectName={isClassTeacher ? activeSubjectName ?? null : null} students={students} onClose={() => setBatchMode(null)} onDone={() => {void loadAll();void loadActivity();}} />
       {(!isClassTeacher || activeSubject) && <ClassTestTools classId={classId} className={klass?.name ?? 'Class'} subjectId={subjectScope} subjectName={isClassTeacher ? activeSubjectName ?? null : null} students={students} revision={entriesByStudent} onDone={() => { void loadAll(); void loadActivity(); }} />}
 
       {/* Sort + search + status filter */}

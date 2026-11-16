@@ -17,6 +17,7 @@ import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight, Mail, Save,
 import { TermsSection } from "@/components/TermsSection";
 
 export const Route = createFileRoute("/settings")({
+  head: () => ({ meta: [{ title: 'Grading Settings | MarkBook' }, { name: "description", content: 'Manage your grading weights, display settings and academic terms.' }, { property: "og:title", content: 'Grading Settings | MarkBook' }, { property: "og:description", content: 'Manage your grading weights, display settings and academic terms.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => (
     <Protected>
       <SettingsPage />

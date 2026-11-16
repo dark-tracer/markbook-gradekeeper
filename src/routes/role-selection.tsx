@@ -26,6 +26,7 @@ async function waitForConfirmedUserId(timeoutMs = 4000): Promise<string | null> 
 }
 
 export const Route = createFileRoute("/role-selection")({
+  head: () => ({ meta: [{ title: 'Teaching Setup | MarkBook' }, { name: "description", content: 'Choose your teaching role and set up your MarkBook gradebook.' }, { property: "og:title", content: 'Teaching Setup | MarkBook' }, { property: "og:description", content: 'Choose your teaching role and set up your MarkBook gradebook.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: RoleSelectionPage,
 });
 

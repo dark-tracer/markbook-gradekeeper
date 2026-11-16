@@ -13,6 +13,7 @@ import { Star } from "lucide-react";
 type SearchParams = { subject?: string };
 
 export const Route = createFileRoute("/summary/$studentId")({
+  head: () => ({ meta: [{ title: 'Student Summary | MarkBook' }, { name: "description", content: 'View and print an individual student grade summary.' }, { property: "og:title", content: 'Student Summary | MarkBook' }, { property: "og:description", content: 'View and print an individual student grade summary.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   validateSearch: (search: Record<string, unknown>): SearchParams => ({
     subject: typeof search.subject === "string" ? search.subject : undefined,
   }),

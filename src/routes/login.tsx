@@ -12,6 +12,7 @@ import { Sonner } from "@/components/Sonner";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
+  head: () => ({ meta: [{ title: 'Sign In | MarkBook' }, { name: "description", content: 'Sign in to MarkBook to manage your classes and student scores.' }, { property: "og:title", content: 'Sign In | MarkBook' }, { property: "og:description", content: 'Sign in to MarkBook to manage your classes and student scores.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: LoginPage,
 });
 
