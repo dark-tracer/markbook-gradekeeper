@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'vitest';
 import { testOptions, labelConflicts, classTestCsv, classTestFilename, groupUnlabelled, type TestEntry } from './classTests';
 const entry = (id: string, student: string, test: number | null): TestEntry => ({id, student_id: student, test_number:test, score:7, total_possible:10, created_at:'2026-11-16T10:00:00Z'});
 describe('class test rules', () => {
