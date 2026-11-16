@@ -4,7 +4,8 @@
  */
 type MaybeError = { code?: string; message?: string } | null | undefined;
 
-export function safeMsg(err: MaybeError, fallback = "Something went wrong. Please try again."): string {
+export function safeMsg(value: unknown, fallback = "Something went wrong. Please try again."): string {
+  const err: MaybeError = value && typeof value === 'object' ? value as MaybeError : null;
   if (!err) return fallback;
   // Log raw details to console for developer debugging only.
   if (typeof console !== "undefined") console.error("[db-error]", err);

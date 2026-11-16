@@ -10,6 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ClassTestSelect, useTestChoice } from './ClassTestSelect';
+import { loadClassTests, saveTestScores, type TestConflict } from '@/lib/classTestData';
+import type { TestEntry } from '@/lib/classTests';
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
@@ -25,6 +28,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Props = {
+  classId: string;
   studentId: string;
   studentName: string;
   subjectId: string | null;
@@ -34,7 +38,7 @@ type Props = {
   onCalculated: () => void;
 };
 
-type DBEntry = Entry & { id: string; created_at: string };
+type DBEntry = Entry & { id: string; created_at: string; test_number: number | null };
 
 const CATS: { key: Entry["category"]; label: string }[] = [
   { key: "classwork", label: "Classwork" },
@@ -43,6 +47,7 @@ const CATS: { key: Entry["category"]; label: string }[] = [
 ];
 
 export function MarksDialog({
+  classId,
   studentId,
   studentName,
   subjectId,
@@ -51,6 +56,11 @@ export function MarksDialog({
   settings,
   onCalculated,
 }: Props) {
+  const [test, chooseTest] = useTestChoice(classId, subjectId);
+  const [classTests, setClassTests] = useState<TestEntry[]>([]);
+  const [conflict, setConflict] = useState<TestConflict | null>(null);
+  const [editError, setEditError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [entries, setEntries] = useState<DBEntry[]>([]);
   const [examScore, setExamScore] = useState<string>("");
   const [examId, setExamId] = useState<string | null>(null);
@@ -59,7 +69,7 @@ export function MarksDialog({
   const [midtermId, setMidtermId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; type: "entry" | "exam" | "midterm" } | null>(null);
-  const [editing, setEditing] = useState<{ id: string; score: string; total: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; score: string; total: string; category: Entry["category"]; test_number: number | null } | null>(null);
 
   // For new entry inputs per category
   const [newScore, setNewScore] = useState<Record<string, string>>({});
@@ -72,6 +82,7 @@ export function MarksDialog({
     else q = q.is("subject_id", null);
     const { data } = await q;
     setEntries((data as DBEntry[]) ?? []);
+    setClassTests(await loadClassTests(classId, subjectId));
 
     let eq = supabase.from("exam_scores").select("*").eq("student_id", studentId);
     if (subjectId) eq = eq.eq("subject_id", subjectId);
@@ -106,7 +117,8 @@ export function MarksDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, studentId, subjectId]);
 
-  const addEntry = async (cat: Entry["category"]) => {
+  const addEntry = async (cat: Entry["category"], mode: "check" | "replace" = "check") => {
+    if (cat === "class_test" && test === null) return;
     const score = parseFloat(newScore[cat] ?? "");
     const total = parseFloat(newTotal[cat] ?? "");
     if (!isFinite(score) || score < 0) {
@@ -121,17 +133,20 @@ export function MarksDialog({
       toast.error("Score cannot exceed total");
       return;
     }
-    const { error } = await supabase.from("score_entries").insert({
-      student_id: studentId,
-      subject_id: subjectId,
-      category: cat,
-      score,
-      total_possible: total,
-    });
-    if (error) {
-      toast.error(safeMsg(error));
-      return;
-    }
+    setSaving(true);
+    try {
+      const row = { student_id: studentId, subject_id: subjectId, category: cat, score, total_possible: total };
+      if (cat === 'class_test' && test !== null) {
+        const result = await saveTestScores(subjectId, test, [row], mode);
+        if (result.conflicts.length) { setConflict(result.conflicts[0]); return; }
+      } else {
+        const { error } = await supabase.from('score_entries').insert(row);
+        if (error) throw error;
+      }
+    } catch (e) { toast.error(safeMsg(e)); return; }
+    finally { setSaving(false); }
+    setConflict(null);
+    onCalculated();
     setNewScore((s) => ({ ...s, [cat]: "" }));
     setNewTotal((s) => ({ ...s, [cat]: "" }));
     toast.success("Score added");
@@ -146,9 +161,14 @@ export function MarksDialog({
       toast.error("Enter a valid score not exceeding the total");
       return;
     }
+    if (editing.category === 'class_test') {
+      if (editing.test_number === null) { setEditError('Select which class test this is.'); return; }
+      const existing = entries.find(e => e.id !== editing.id && e.category === 'class_test' && e.test_number === editing.test_number);
+      if (existing) { setEditError(`${studentName} already has a score of ${existing.score} out of ${existing.total_possible} for Class Test ${editing.test_number}.`); return; }
+    }
     const { error } = await supabase
       .from("score_entries")
-      .update({ score, total_possible: total })
+      .update({ score, total_possible: total, test_number: editing.category === 'class_test' ? editing.test_number : null })
       .eq("id", editing.id);
     if (error) {
       toast.error(safeMsg(error));
@@ -185,6 +205,7 @@ export function MarksDialog({
       }
     }
     setConfirmDelete(null);
+    onCalculated();
     void load();
   };
 
@@ -323,7 +344,7 @@ export function MarksDialog({
           ) : (
             <div className="space-y-6">
               {CATS.map((cat) => {
-                const cEntries = entries.filter((e) => e.category === cat.key);
+                const cEntries = entries.filter((e) => e.category === cat.key).sort((a,b) => cat.key === "class_test" ? (a.test_number ?? Infinity) - (b.test_number ?? Infinity) : 0);
                 const best = bestEntry(cEntries, cat.key);
                 return (
                   <section key={cat.key}>
@@ -338,13 +359,13 @@ export function MarksDialog({
                           <div
                             key={e.id}
                             className={
-                              "flex items-center justify-between rounded px-3 py-2 text-sm transition " +
+                              "flex flex-wrap gap-2 items-center justify-between rounded px-3 py-2 text-sm transition " +
                               (isBest
                                 ? "bg-emerald-500/10 border border-emerald-500/40"
                                 : "bg-muted/40 opacity-60")
                             }
                           >
-                            <span className="flex items-center gap-2">
+                            <span className="flex flex-wrap items-center gap-2">
                               {isBest && (
                                 <TooltipProvider>
                                   <Tooltip>
@@ -357,6 +378,7 @@ export function MarksDialog({
                                   </Tooltip>
                                 </TooltipProvider>
                               )}
+                              {cat.key === 'class_test' && <span className="rounded border bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{e.test_number === null ? 'Unlabelled' : `Test ${e.test_number}`}</span>}
                               <span className="font-medium">{e.score}</span>
                               <span className="text-muted-foreground"> / {e.total_possible}</span>
                               <span className="ml-2 text-xs text-muted-foreground">
@@ -371,32 +393,10 @@ export function MarksDialog({
                                 </span>
                               )}
                             </span>
-                            {editing?.id === e.id ? (
-                              <span className="flex items-center gap-1">
-                                <Input className="h-7 w-16" type="number" value={editing.score} onChange={(ev) => setEditing({ ...editing, score: ev.target.value })} />
-                                <span>/</span>
-                                <Input className="h-7 w-16" type="number" value={editing.total} onChange={(ev) => setEditing({ ...editing, total: ev.target.value })} />
-                                <button onClick={saveEdit} className="p-1 rounded hover:bg-muted" aria-label="Save"><Check className="h-3.5 w-3.5" /></button>
-                                <button onClick={() => setEditing(null)} className="p-1 rounded hover:bg-muted" aria-label="Cancel"><X className="h-3.5 w-3.5" /></button>
-                              </span>
-                            ) : (
                             <span className="flex items-center">
-                            <button
-                              onClick={() => setEditing({ id: e.id, score: String(e.score), total: String(e.total_possible) })}
-                              className="hover:bg-muted p-1 rounded"
-                              aria-label="Edit entry"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              onClick={() => setConfirmDelete({ id: e.id, type: "entry" })}
-                              className="text-destructive hover:bg-destructive/10 p-1 rounded"
-                              aria-label="Delete entry"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                              <Button variant="ghost" size="icon" onClick={() => { setEditError(''); setEditing({ id: e.id, score: String(e.score), total: String(e.total_possible), category: e.category, test_number: e.test_number }); }} aria-label="Edit entry"><Pencil className="h-3.5 w-3.5" /></Button>
+                              <Button variant="ghost" size="icon" onClick={() => setConfirmDelete({ id: e.id, type: 'entry' })} className="text-destructive" aria-label="Delete entry"><Trash2 className="h-3.5 w-3.5" /></Button>
                             </span>
-                            )}
                           </div>
                           );
                         })}
@@ -407,6 +407,8 @@ export function MarksDialog({
                         No {CATEGORY_LABEL[cat.key]} entries yet — grade cannot be calculated until at least one is recorded.
                       </div>
                     )}
+                    {cat.key === 'class_test' && <div className="mb-3"><ClassTestSelect entries={classTests} value={test} onChange={n => { chooseTest(n); setConflict(null); }} disabled={saving} /></div>}
+                    {cat.key === 'class_test' && conflict && <div className="mb-3 space-y-2"><p role="alert" className="text-sm text-warning">{studentName} already has a score of {conflict.score} out of {conflict.total_possible} for Class Test {test}.</p><div className="flex flex-wrap gap-2"><Button disabled={saving} onClick={() => void addEntry('class_test', 'replace')}>Replace existing score</Button><Button variant="outline" onClick={() => setConflict(null)}>Cancel</Button></div></div>}
                     <div className="flex items-end gap-2">
                       <div className="flex-1">
                         <label className="text-xs text-muted-foreground">Score</label>
@@ -428,7 +430,7 @@ export function MarksDialog({
                           onChange={(e) => setNewTotal((s) => ({ ...s, [cat.key]: e.target.value }))}
                         />
                       </div>
-                      <Button variant="outline" size="sm" onClick={() => addEntry(cat.key)}>
+                      <Button variant="outline" size="sm" disabled={saving || (cat.key === "class_test" && (test === null || conflict !== null))} onClick={() => void addEntry(cat.key)}>
                         <Plus className="h-4 w-4" /> Add
                       </Button>
                     </div>
@@ -532,6 +534,18 @@ export function MarksDialog({
         </DialogContent>
       </Dialog>
 
+      <Dialog open={editing !== null} onOpenChange={o => { if (!o) setEditing(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Edit Score</DialogTitle><DialogDescription>{studentName}</DialogDescription></DialogHeader>
+          {editing && <>
+            {editing.category === 'class_test' && <ClassTestSelect entries={classTests} value={editing.test_number} onChange={n => { setEditing({...editing, test_number: n}); setEditError(''); }} />}
+            <label className="text-sm">Score<Input type="number" value={editing.score} onChange={e => setEditing({...editing, score: e.target.value})} /></label>
+            <label className="text-sm">Total Possible<Input type="number" value={editing.total} onChange={e => setEditing({...editing, total: e.target.value})} /></label>
+            {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
+            <DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button disabled={editing.category === 'class_test' && editing.test_number === null} onClick={() => void saveEdit()}>Save</Button></DialogFooter>
+          </>}
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={!!confirmDelete}
         onOpenChange={(o) => !o && setConfirmDelete(null)}

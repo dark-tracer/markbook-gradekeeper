@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { InlineEdit } from "@/components/InlineEdit";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FullMarksDialog } from "@/components/FullMarksDialog";
+import { ClassTestTools } from '@/components/ClassTestTools';
 import { ResetCwHwDialog } from "@/components/ResetCwHwDialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
@@ -63,6 +64,7 @@ import {
 import { ActivitySummaryPanel } from "@/components/ActivitySummaryPanel";
 
 export const Route = createFileRoute("/class/$classId")({
+  head: () => ({ meta: [{ title: 'Class Marks | MarkBook' }, { name: 'description', content: 'Record student marks and download individual class test scores with MarkBook.' }, { property: 'og:title', content: 'Class Marks | MarkBook' }, { property: 'og:description', content: 'Manage student marks and individual class tests.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   component: () => (
     <Protected>
       <ClassDetailPage />
@@ -1119,13 +1121,15 @@ function ClassDetailPage() {
       />
       <FullMarksDialog
         open={!!fullMarksCat}
+        classId={classId}
         category={fullMarksCat}
         studentIds={students.map((s) => s.id)}
         subjectId={isClassTeacher ? activeSubject : null}
         subjectLabel={activeSubjectName}
         onClose={() => setFullMarksCat(null)}
-        onDone={() => void loadAll()}
+        onDone={() => { void loadAll(); void loadActivity(); }}
       />
+      {(!isClassTeacher || activeSubject) && <ClassTestTools classId={classId} className={klass?.name ?? 'Class'} subjectId={subjectScope} subjectName={isClassTeacher ? activeSubjectName ?? null : null} students={students} revision={entriesByStudent} onDone={() => { void loadAll(); void loadActivity(); }} />}
 
       {/* Sort + search + status filter */}
       <div className="mt-6 flex items-center gap-3 flex-wrap">
@@ -1484,10 +1488,11 @@ function ClassDetailPage() {
           open={!!marksFor}
           onClose={() => setMarksFor(null)}
           studentId={marksFor.id}
+          classId={classId}
           studentName={marksFor.name}
           subjectId={subjectScope}
           settings={settings}
-          onCalculated={() => loadAll()}
+          onCalculated={() => { void loadAll(); void loadActivity(); }}
         />
       )}
 

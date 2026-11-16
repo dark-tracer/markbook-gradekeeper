@@ -15,6 +15,13 @@
       "when": 1794500819976,
       "tag": "0001_reset_cw_hw_order",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794824898518,
+      "tag": "0002_class_test_numbers_history",
+      "breakpoints": true
     }
   ]
 }

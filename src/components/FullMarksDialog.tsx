@@ -13,9 +13,13 @@ import {
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
 import { CATEGORY_LABEL, type ScoreEntry } from "@/lib/grading";
+import { ClassTestSelect, useTestChoice } from './ClassTestSelect';
+import { loadClassTests, saveTestScores } from '@/lib/classTestData';
+import type { TestEntry } from '@/lib/classTests';
 
 type Props = {
   open: boolean;
+  classId: string;
   category: ScoreEntry["category"] | null;
   studentIds: string[];
   subjectId: string | null;
@@ -24,7 +28,10 @@ type Props = {
   onDone: () => void;
 };
 
-export function FullMarksDialog({ open, category, studentIds, subjectId, subjectLabel, onClose, onDone }: Props) {
+export function FullMarksDialog({ open, classId, category, studentIds, subjectId, subjectLabel, onClose, onDone }: Props) {
+  const [test, chooseTest] = useTestChoice(classId, subjectId);
+  const [testEntries, setTestEntries] = useState<TestEntry[]>([]);
+  const [conflicts, setConflicts] = useState<number | null>(null);
   const [score, setScore] = useState("");
   const [total, setTotal] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,11 +42,14 @@ export function FullMarksDialog({ open, category, studentIds, subjectId, subject
       setScore("");
       setTotal("");
       setError(null);
+      setConflicts(null);
+      void loadClassTests(classId, subjectId).then(setTestEntries).catch(e => toast.error(safeMsg(e)));
     }
-  }, [open]);
+  }, [open, classId, subjectId]);
 
-  const confirm = async () => {
+  const confirm = async (mode: 'check' | 'replace' | 'skip' = 'check') => {
     if (!category) return;
+    if (category === 'class_test' && test === null) return;
     const s = parseFloat(score);
     const t = parseFloat(total);
     if (!isFinite(s) || !isFinite(t) || t <= 0 || s < 0) {
@@ -64,20 +74,25 @@ export function FullMarksDialog({ open, category, studentIds, subjectId, subject
       score: s,
       total_possible: t,
     }));
-    const { error: err } = await supabase.from("score_entries").insert(rows);
-    setSaving(false);
-    if (err) {
-      toast.error(safeMsg(err));
-      return;
-    }
-    toast.success(`Full marks assigned to ${studentIds.length} students.`);
-    onDone();
-    onClose();
+    try {
+      let count = rows.length;
+      if (category === 'class_test' && test !== null) {
+        const result = await saveTestScores(subjectId, test, rows, mode);
+        if (result.conflicts.length) { setConflicts(result.conflicts.length); return; }
+        count = result.saved;
+      } else {
+        const { error: err } = await supabase.from('score_entries').insert(rows);
+        if (err) throw err;
+      }
+      toast.success(`Full marks assigned to ${count} students.`);
+      onDone(); onClose();
+    } catch (e) { toast.error(safeMsg(e)); }
+    finally { setSaving(false); }
   };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Full Marks — {category ? CATEGORY_LABEL[category] : ""}</DialogTitle>
           <DialogDescription>
@@ -85,6 +100,7 @@ export function FullMarksDialog({ open, category, studentIds, subjectId, subject
             afterwards.
           </DialogDescription>
         </DialogHeader>
+        {category === 'class_test' && <ClassTestSelect entries={testEntries} value={test} onChange={n => { chooseTest(n); setConflicts(null); }} disabled={saving} />}
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-xs text-muted-foreground">Score</label>
@@ -96,9 +112,13 @@ export function FullMarksDialog({ open, category, studentIds, subjectId, subject
           </div>
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
+        {conflicts !== null && <div className="space-y-2"><p role="alert" className="text-sm text-warning">{conflicts} students already have a score for Class Test {test}.</p>
+          <Button className="w-full whitespace-normal h-auto" disabled={saving} onClick={() => void confirm('replace')}>Replace existing scores for those students</Button>
+          <Button className="w-full" variant="outline" disabled={saving} onClick={() => void confirm('skip')}>Skip those students</Button>
+        </div>}
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={confirm} disabled={saving}>
+          <Button onClick={() => void confirm()} disabled={saving || conflicts !== null || (category === 'class_test' && test === null)} className="whitespace-normal h-auto">
             {saving ? "Assigning…" : "Assign Full Marks to All Students"}
           </Button>
         </DialogFooter>

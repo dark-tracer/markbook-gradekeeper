@@ -341,6 +341,7 @@ export type Database = {
           score: number
           student_id: string
           subject_id: string | null
+          test_number: number | null
           total_possible: number
         }
         Insert: {
@@ -350,6 +351,7 @@ export type Database = {
           score: number
           student_id: string
           subject_id?: string | null
+          test_number?: number | null
           total_possible: number
         }
         Update: {
@@ -359,6 +361,7 @@ export type Database = {
           score?: number
           student_id?: string
           subject_id?: string | null
+          test_number?: number | null
           total_possible?: number
         }
         Relationships: [
@@ -377,6 +380,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      score_history: {
+        Row: {
+          category: Database["public"]["Enums"]["score_category"]
+          entry_id: string
+          id: string
+          replaced_at: string
+          replaced_by: string
+          score: number
+          student_id: string
+          subject_id: string | null
+          test_number: number | null
+          total_possible: number
+        }
+        Insert: {
+          category: Database["public"]["Enums"]["score_category"]
+          entry_id: string
+          id?: string
+          replaced_at?: string
+          replaced_by?: string
+          score: number
+          student_id: string
+          subject_id?: string | null
+          test_number?: number | null
+          total_possible: number
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["score_category"]
+          entry_id?: string
+          id?: string
+          replaced_at?: string
+          replaced_by?: string
+          score?: number
+          student_id?: string
+          subject_id?: string | null
+          test_number?: number | null
+          total_possible?: number
+        }
+        Relationships: []
       }
       settings: {
         Row: {
@@ -451,9 +493,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      label_class_test_scores: { Args: { _labels: Json }; Returns: undefined }
       reset_classwork_homework: {
         Args: { _categories: string[]; _class_id: string; _subject_id: string }
         Returns: number
+      }
+      save_class_test_scores: {
+        Args: {
+          _mode?: string
+          _rows: Json
+          _subject_id: string
+          _test_number: number
+        }
+        Returns: Json
       }
     }
     Enums: {
