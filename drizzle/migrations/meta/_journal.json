@@ -36,6 +36,13 @@
       "when": 1794830594391,
       "tag": "0004_class_test_owner_validation_access",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795088688763,
+      "tag": "0005_class_analytics",
+      "breakpoints": true
     }
   ]
 }

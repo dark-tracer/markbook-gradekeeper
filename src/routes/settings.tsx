@@ -15,6 +15,7 @@ import { safeMsg } from "@/lib/safe-error";
 import { DEFAULT_SETTINGS, type Settings as GradingSettings } from "@/lib/grading";
 import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight, Mail, Save, User } from "lucide-react";
 import { TermsSection } from "@/components/TermsSection";
+import { isPassingScore } from "@/lib/analytics";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: 'Grading Settings | MarkBook' }, { name: "description", content: 'Manage your grading weights, display settings and academic terms.' }, { property: "og:title", content: 'Grading Settings | MarkBook' }, { property: "og:description", content: 'Manage your grading weights, display settings and academic terms.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -50,6 +51,7 @@ function SettingsPage() {
   const [fullName, setFullName] = useState(profile?.full_name ?? "");
   const [subjectName, setSubjectName] = useState(profile?.subject_name ?? "");
   const [profileBusy, setProfileBusy] = useState(false);
+  const [passingScore, setPassingScore] = useState("");
 
   useEffect(() => {
     if (profile) {
@@ -67,6 +69,7 @@ function SettingsPage() {
       .maybeSingle()
       .then(({ data }) => {
         if (data) {
+          setPassingScore(data.minimum_passing_score?.toString() ?? "");
           setS({
             classwork_weight: Number(data.classwork_weight),
             classtest_weight: Number(data.classtest_weight),
@@ -83,14 +86,18 @@ function SettingsPage() {
   const splitSum = s.ca_percentage + s.exam_percentage;
   const caInvalid = caSum !== 100;
   const splitInvalid = splitSum !== 100;
-  const invalid = caInvalid || splitInvalid;
+  const passingInvalid = !isPassingScore(passingScore);
+  const invalid = caInvalid || splitInvalid || passingInvalid;
 
   const update = (k: keyof GradingSettings) => (v: string) => {
     const n = parseFloat(v);
     setS((prev) => ({ ...prev, [k]: isFinite(n) ? n : 0 }));
   };
 
-  const reset = () => setS(DEFAULT_SETTINGS);
+  const reset = () => {
+    setS(DEFAULT_SETTINGS);
+    setPassingScore("");
+  };
 
   const save = async () => {
     if (invalid || !user) return;
@@ -102,6 +109,7 @@ function SettingsPage() {
       .maybeSingle();
     const payload = {
       ...s,
+      minimum_passing_score: passingScore === "" ? null : Number(passingScore),
       user_id: user.id,
       updated_at: new Date().toISOString(),
     };
@@ -339,6 +347,13 @@ function SettingsPage() {
           <div className="mt-5 space-y-4">
             <Field label="CA percentage (%)" value={s.ca_percentage} onChange={update("ca_percentage")} />
             <Field label="Exam percentage (%)" value={s.exam_percentage} onChange={update("exam_percentage")} />
+            <div className="space-y-1.5">
+              <Label htmlFor="passing-score">Minimum passing score (%)</Label>
+              <Input id="passing-score" type="number" min={0} max={100} step="any"
+                placeholder="Optional" value={passingScore} aria-invalid={passingInvalid}
+                onChange={(e) => setPassingScore(e.target.value)} />
+              {passingInvalid && <p className="text-sm text-destructive">Enter a score from 0 to 100.</p>}
+            </div>
           </div>
           <div className={"mt-4 flex items-center gap-2 text-sm " + (splitInvalid ? "text-destructive" : "text-success")}>
             {splitInvalid && <AlertCircle className="h-4 w-4" />}

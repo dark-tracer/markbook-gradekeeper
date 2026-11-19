@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { RecentEntriesPanel } from "@/components/RecentEntriesPanel";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
-import { Plus, Trash2, Users, ArrowRight, Pencil, BookOpen, ClipboardList, Award } from "lucide-react";
+import { Plus, Trash2, Users, ArrowRight, Pencil, BookOpen, ClipboardList, Award, Archive, ArchiveRestore } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +35,7 @@ type ClassRow = {
   id: string;
   name: string;
   created_at: string;
+  is_archived: boolean;
   student_count?: number;
 };
 
@@ -65,7 +66,7 @@ function DashboardPage() {
     const [{ data, error }, { data: termsData }] = await Promise.all([
       supabase
         .from("classes")
-        .select("id, name, created_at, students(count)")
+        .select("id, name, created_at, is_archived, students(count)")
         .order("created_at", { ascending: false }),
       supabase
         .from("academic_terms")
@@ -79,6 +80,7 @@ function DashboardPage() {
         id: c.id,
         name: c.name,
         created_at: c.created_at,
+        is_archived: c.is_archived,
         student_count: c.students?.[0]?.count ?? 0,
       })),
     );
@@ -207,6 +209,13 @@ function DashboardPage() {
     void load();
   };
 
+  const toggleArchive = async (row: ClassRow) => {
+    const { error } = await supabase.from("classes").update({ is_archived: !row.is_archived }).eq("id", row.id);
+    if (error) { toast.error(safeMsg(error)); return; }
+    setClasses((current) => current.map((item) => item.id === row.id ? { ...item, is_archived: !row.is_archived } : item));
+    toast.success(row.is_archived ? "Class restored" : "Class archived");
+  };
+
   return (
     <>
       <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -253,8 +262,14 @@ function DashboardPage() {
                     />
                     <div className="mt-1 text-sm text-muted-foreground">
                       {c.student_count ?? 0} student{(c.student_count ?? 0) === 1 ? "" : "s"}
+                      {c.is_archived && " · Archived"}
                     </div>
                   </div>
+                  <Button type="button" size="icon" variant="ghost" onClick={() => void toggleArchive(c)}
+                    title={c.is_archived ? "Restore class" : "Archive class"}
+                    aria-label={c.is_archived ? "Restore class" : "Archive class"}>
+                    {c.is_archived ? <ArchiveRestore /> : <Archive />}
+                  </Button>
                   <button
                     onClick={() => setConfirmDelete(c)}
                     className="opacity-0 group-hover:opacity-100 transition rounded p-1.5 hover:bg-destructive/10 text-destructive"

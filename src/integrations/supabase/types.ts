@@ -167,6 +167,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          is_archived: boolean
           name: string
           term_id: string | null
           updated_at: string
@@ -175,6 +176,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          is_archived?: boolean
           name: string
           term_id?: string | null
           updated_at?: string
@@ -183,6 +185,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          is_archived?: boolean
           name?: string
           term_id?: string | null
           updated_at?: string
@@ -429,6 +432,7 @@ export type Database = {
           exam_percentage: number
           homework_weight: number
           id: string
+          minimum_passing_score: number | null
           updated_at: string
           user_id: string
         }
@@ -440,6 +444,7 @@ export type Database = {
           exam_percentage?: number
           homework_weight?: number
           id?: string
+          minimum_passing_score?: number | null
           updated_at?: string
           user_id: string
         }
@@ -451,6 +456,7 @@ export type Database = {
           exam_percentage?: number
           homework_weight?: number
           id?: string
+          minimum_passing_score?: number | null
           updated_at?: string
           user_id?: string
         }
@@ -493,6 +499,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      class_analytics: {
+        Args: {
+          _include_archived?: boolean
+          _subject?: string
+          _term_id: string
+        }
+        Returns: Json
+      }
       label_class_test_scores: { Args: { _labels: Json }; Returns: undefined }
       reset_classwork_homework: {
         Args: { _categories: string[]; _class_id: string; _subject_id: string }

@@ -1,6 +1,8 @@
 import { Outlet, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 
 import appCss from "../styles.css?url";
 
@@ -26,8 +28,6 @@ export const Route = createRootRoute({
       { name: "description", content: "Track classwork, homework, tests and exams. Weighted averages calculated automatically with the grading scheme you set." },
       { property: "og:description", content: "Track classwork, homework, tests and exams. Weighted averages calculated automatically with the grading scheme you set." },
       { name: "twitter:description", content: "Track classwork, homework, tests and exams. Weighted averages calculated automatically with the grading scheme you set." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/330b862f-154d-4d18-ab1d-2f6eb9765b96/id-preview-a4b7ba29--d1504471-1bff-40db-bbb4-ed29f84add59.lovable.app-1776684682088.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/330b862f-154d-4d18-ab1d-2f6eb9765b96/id-preview-a4b7ba29--d1504471-1bff-40db-bbb4-ed29f84add59.lovable.app-1776684682088.png" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
@@ -82,11 +82,14 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
+  const [queryClient] = useState(() => new QueryClient());
   return (
-    <AuthProvider>
-      <ThemeProvider>
-        <Outlet />
-      </ThemeProvider>
-    </AuthProvider>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <ThemeProvider>
+          <Outlet />
+        </ThemeProvider>
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }

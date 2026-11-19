@@ -3,13 +3,14 @@ import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
-import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon, HelpCircle, CalendarDays } from "lucide-react";
+import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon, HelpCircle, CalendarDays, ChartNoAxesColumnIncreasing } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Sonner } from "@/components/Sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 const NAV = [
   { to: "/dashboard", label: "Classes", icon: LayoutGrid },
+  { to: "/analytics", label: "Analytics", icon: ChartNoAxesColumnIncreasing },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
   { to: "/help", label: "Help & Guide", icon: HelpCircle },
   { to: "/about", label: "About", icon: Info },
@@ -148,6 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             variant="ghost"
             size="icon"
             onClick={() => setMobileOpen((v) => !v)}
+            aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
             className="text-sidebar-foreground hover:bg-white/10"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}

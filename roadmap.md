@@ -4,3 +4,8 @@
 - [x] Group and edit test labels; label legacy entries in batches.
 - [x] Download one test as a safe, alphabetized CSV.
 - [x] Test rules and signed-in flows; preserve grading and print layouts.
+
+# Class analytics
+- [ ] Aggregate eligible grades and support archive and passing-score settings.
+- [ ] Add the Analytics filters, chart, and class comparisons.
+- [ ] Verify the calculations and signed-in experience.
