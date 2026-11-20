@@ -6,6 +6,6 @@
 - [x] Test rules and signed-in flows; preserve grading and print layouts.
 
 # Class analytics
-- [ ] Aggregate eligible grades and support archive and passing-score settings.
-- [ ] Add the Analytics filters, chart, and class comparisons.
-- [ ] Verify the calculations and signed-in experience.
+- [x] Aggregate eligible grades and support archive and passing-score settings.
+- [x] Add the Analytics filters, chart, and class comparisons.
+- [x] Verify the calculations and signed-in experience for both teacher roles.
