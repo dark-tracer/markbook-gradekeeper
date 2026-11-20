@@ -9,3 +9,9 @@
 - [x] Aggregate eligible grades and support archive and passing-score settings.
 - [x] Add the Analytics filters, chart, and class comparisons.
 - [x] Verify the calculations and signed-in experience for both teacher roles.
+
+# Lesson Planner
+- [ ] Add class metadata, planner defaults, and private source storage.
+- [ ] Extract and review schemes and calendars before saving.
+- [ ] Generate, edit, save, and export weekly plans.
+- [ ] Verify the signed-in flow and Word layout.

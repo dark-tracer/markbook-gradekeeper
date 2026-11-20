@@ -43,6 +43,13 @@
       "when": 1795088688763,
       "tag": "0005_class_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795165275532,
+      "tag": "0006_lesson_planner",
+      "breakpoints": true
     }
   ]
 }

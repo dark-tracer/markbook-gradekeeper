@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      academic_calendars: {
+        Row: {
+          academic_year: string
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          term_id: string | null
+          term_name: string
+          user_id: string
+        }
+        Insert: {
+          academic_year: string
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          term_id?: string | null
+          term_name: string
+          user_id: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          term_id?: string | null
+          term_name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academic_calendars_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "academic_terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       academic_terms: {
         Row: {
           academic_year: string
@@ -131,6 +172,47 @@ export type Database = {
           },
         ]
       }
+      calendar_weeks: {
+        Row: {
+          calendar_id: string
+          end_date: string
+          id: string
+          label: string | null
+          start_date: string
+          user_id: string
+          week_number: number
+          week_type: string
+        }
+        Insert: {
+          calendar_id: string
+          end_date: string
+          id?: string
+          label?: string | null
+          start_date: string
+          user_id: string
+          week_number: number
+          week_type: string
+        }
+        Update: {
+          calendar_id?: string
+          end_date?: string
+          id?: string
+          label?: string | null
+          start_date?: string
+          user_id?: string
+          week_number?: number
+          week_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_weeks_calendar_id_user_id_fkey"
+            columns: ["calendar_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "academic_calendars"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       class_subjects: {
         Row: {
           class_id: string
@@ -166,27 +248,33 @@ export type Database = {
       classes: {
         Row: {
           created_at: string
+          grade_level: string | null
           id: string
           is_archived: boolean
           name: string
+          stream: string | null
           term_id: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
+          grade_level?: string | null
           id?: string
           is_archived?: boolean
           name: string
+          stream?: string | null
           term_id?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
+          grade_level?: string | null
           id?: string
           is_archived?: boolean
           name?: string
+          stream?: string | null
           term_id?: string | null
           updated_at?: string
           user_id?: string
@@ -240,6 +328,74 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "class_subjects"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_ai_usage: {
+        Row: {
+          actions: number
+          day: string
+          user_id: string
+        }
+        Insert: {
+          actions: number
+          day: string
+          user_id: string
+        }
+        Update: {
+          actions?: number
+          day?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      lesson_plans: {
+        Row: {
+          calendar_id: string
+          content: Json
+          created_at: string
+          grades: string[]
+          id: string
+          subject: string
+          updated_at: string
+          user_id: string
+          week_end: string
+          week_number: number
+          week_start: string
+        }
+        Insert: {
+          calendar_id: string
+          content: Json
+          created_at?: string
+          grades: string[]
+          id?: string
+          subject: string
+          updated_at?: string
+          user_id: string
+          week_end: string
+          week_number: number
+          week_start: string
+        }
+        Update: {
+          calendar_id?: string
+          content?: Json
+          created_at?: string
+          grades?: string[]
+          id?: string
+          subject?: string
+          updated_at?: string
+          user_id?: string
+          week_end?: string
+          week_number?: number
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_plans_calendar_id_user_id_fkey"
+            columns: ["calendar_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "academic_calendars"
+            referencedColumns: ["id", "user_id"]
           },
         ]
       }
@@ -336,6 +492,95 @@ export type Database = {
         }
         Relationships: []
       }
+      scheme_of_work_uploads: {
+        Row: {
+          created_at: string
+          file_name: string
+          file_path: string
+          grade_levels: string[]
+          id: string
+          subject: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          file_name: string
+          file_path: string
+          grade_levels: string[]
+          id?: string
+          subject: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          grade_levels?: string[]
+          id?: string
+          subject?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      scheme_of_work_weeks: {
+        Row: {
+          content_standard: string
+          core_competencies: string
+          grade_level: string
+          id: string
+          key_words: Json | null
+          performance_indicators: Json
+          resources: Json | null
+          strand: string
+          sub_strand: string
+          subject: string
+          topic_number: string | null
+          upload_id: string
+          user_id: string
+          week_number: number
+        }
+        Insert: {
+          content_standard: string
+          core_competencies: string
+          grade_level: string
+          id?: string
+          key_words?: Json | null
+          performance_indicators: Json
+          resources?: Json | null
+          strand: string
+          sub_strand: string
+          subject: string
+          topic_number?: string | null
+          upload_id: string
+          user_id: string
+          week_number: number
+        }
+        Update: {
+          content_standard?: string
+          core_competencies?: string
+          grade_level?: string
+          id?: string
+          key_words?: Json | null
+          performance_indicators?: Json
+          resources?: Json | null
+          strand?: string
+          sub_strand?: string
+          subject?: string
+          topic_number?: string | null
+          upload_id?: string
+          user_id?: string
+          week_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheme_of_work_weeks_upload_id_user_id_fkey"
+            columns: ["upload_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "scheme_of_work_uploads"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       score_entries: {
         Row: {
           category: Database["public"]["Enums"]["score_category"]
@@ -428,11 +673,14 @@ export type Database = {
           ca_percentage: number
           classtest_weight: number
           classwork_weight: number
+          default_lesson_duration: number
+          default_references: string | null
           display_mode: string
           exam_percentage: number
           homework_weight: number
           id: string
           minimum_passing_score: number | null
+          school_name: string | null
           updated_at: string
           user_id: string
         }
@@ -440,11 +688,14 @@ export type Database = {
           ca_percentage?: number
           classtest_weight?: number
           classwork_weight?: number
+          default_lesson_duration?: number
+          default_references?: string | null
           display_mode?: string
           exam_percentage?: number
           homework_weight?: number
           id?: string
           minimum_passing_score?: number | null
+          school_name?: string | null
           updated_at?: string
           user_id: string
         }
@@ -452,11 +703,14 @@ export type Database = {
           ca_percentage?: number
           classtest_weight?: number
           classwork_weight?: number
+          default_lesson_duration?: number
+          default_references?: string | null
           display_mode?: string
           exam_percentage?: number
           homework_weight?: number
           id?: string
           minimum_passing_score?: number | null
+          school_name?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -507,6 +761,7 @@ export type Database = {
         }
         Returns: Json
       }
+      consume_lesson_ai_action: { Args: never; Returns: boolean }
       label_class_test_scores: { Args: { _labels: Json }; Returns: undefined }
       reset_classwork_homework: {
         Args: { _categories: string[]; _class_id: string; _subject_id: string }
@@ -520,6 +775,17 @@ export type Database = {
           _test_number: number
         }
         Returns: Json
+      }
+      save_lesson_source: {
+        Args: {
+          _details: Json
+          _kind: string
+          _name: string
+          _path: string
+          _replace?: boolean
+          _rows: Json
+        }
+        Returns: string[]
       }
     }
     Enums: {
