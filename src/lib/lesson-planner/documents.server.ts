@@ -7,7 +7,7 @@ export async function readDocument(file: File) {
   if (file.size === 0 || file.size > MAX_FILE) throw new Error('size');
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (/\.pdf$/i.test(file.name) && strFromU8(bytes.subarray(0,5)) === '%PDF-') {
-    const pdf = await getDocumentProxy(bytes, { useSystemFonts: false, disableFontFace: true, isEvalSupported: false });
+    const pdf = await getDocumentProxy(bytes, { useSystemFonts: false, disableFontFace: true });
     try {
       if (pdf.numPages > 150) throw new Error('length');
       const pages: string[] = [];
@@ -17,7 +17,7 @@ export async function readDocument(file: File) {
         page.cleanup();
       }
       return pages.join('\n\n');
-    } finally { await pdf.destroy(); }
+    } finally { await pdf.loadingTask.destroy(); }
   }
   if (/\.docx$/i.test(file.name) && bytes[0]===80 && bytes[1]===75) {
     const xml = unzipSync(bytes,{filter:f=>f.name==='word/document.xml' && f.originalSize<=16*1024*1024})['word/document.xml'];

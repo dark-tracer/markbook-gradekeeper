@@ -355,3 +355,9 @@
     print-color-adjust: exact;
   }
 }
+
+.planner-select { width: 100%; min-height: 36px; border: 1px solid var(--input); background: var(--card); color: var(--foreground); border-radius: 6px; padding: 6px 10px; font-size: 14px; }
+.planner-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.planner-table th, .planner-table td { border: 1px solid var(--border); padding: 8px; text-align: left; vertical-align: top; }
+.planner-table th { background: var(--muted); font-weight: 700; }
+.planner-table textarea { min-height: 68px; font-size: 12px; }
