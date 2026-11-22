@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { InlineEdit } from "@/components/InlineEdit";
+import { gradeSuggestions } from "@/lib/lesson-planner/model";
+import { Label } from "@/components/ui/label";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { RecentEntriesPanel } from "@/components/RecentEntriesPanel";
 import { toast } from "sonner";
@@ -36,6 +38,8 @@ type ClassRow = {
   name: string;
   created_at: string;
   is_archived: boolean;
+  grade_level: string | null;
+  stream: string | null;
   student_count?: number;
 };
 
@@ -55,6 +59,9 @@ function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
+  const [newGrade, setNewGrade] = useState("");
+  const [newStream, setNewStream] = useState("");
+  const [editingClass, setEditingClass] = useState<ClassRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ClassRow | null>(null);
   const [terms, setTerms] = useState<Term[]>([]);
@@ -66,7 +73,7 @@ function DashboardPage() {
     const [{ data, error }, { data: termsData }] = await Promise.all([
       supabase
         .from("classes")
-        .select("id, name, created_at, is_archived, students(count)")
+        .select("id, name, created_at, is_archived, grade_level, stream, students(count)")
         .order("created_at", { ascending: false }),
       supabase
         .from("academic_terms")
@@ -81,6 +88,8 @@ function DashboardPage() {
         name: c.name,
         created_at: c.created_at,
         is_archived: c.is_archived,
+        grade_level: c.grade_level,
+        stream: c.stream,
         student_count: c.students?.[0]?.count ?? 0,
       })),
     );
@@ -175,7 +184,7 @@ function DashboardPage() {
     setBusy(true);
     const { error } = await supabase
       .from("classes")
-      .insert({ user_id: user!.id, name, term_id: selectedTerm });
+      .insert({ user_id: user?.id, name, term_id: selectedTerm, grade_level: newGrade.trim() || null, stream: newStream.trim() || null });
     setBusy(false);
     if (error) {
       toast.error(safeMsg(error));
@@ -184,6 +193,8 @@ function DashboardPage() {
     toast.success("Class created");
     setCreateOpen(false);
     setNewName("");
+    setNewGrade("");
+    setNewStream("");
     void load();
   };
 
@@ -214,6 +225,15 @@ function DashboardPage() {
     if (error) { toast.error(safeMsg(error)); return; }
     setClasses((current) => current.map((item) => item.id === row.id ? { ...item, is_archived: !row.is_archived } : item));
     toast.success(row.is_archived ? "Class restored" : "Class archived");
+  };
+
+  const editClass = async () => {
+    if (!editingClass || !editingClass.name.trim()) return;
+    setBusy(true);
+    const { error } = await supabase.from("classes").update({ name: editingClass.name.trim(), grade_level: editingClass.grade_level?.trim() || null, stream: editingClass.stream?.trim() || null }).eq("id", editingClass.id);
+    setBusy(false);
+    if(error) {toast.error(safeMsg(error));return;}
+    setEditingClass(null);void load();
   };
 
   return (
@@ -263,8 +283,10 @@ function DashboardPage() {
                     <div className="mt-1 text-sm text-muted-foreground">
                       {c.student_count ?? 0} student{(c.student_count ?? 0) === 1 ? "" : "s"}
                       {c.is_archived && " · Archived"}
+                      {c.grade_level && <span className="block">{c.grade_level}{c.stream ? ` · ${c.stream}` : ""}</span>}
                     </div>
                   </div>
+                  <Button variant="ghost" size="icon" aria-label="Edit class" title="Edit class" onClick={() => setEditingClass({ ...c })}><Pencil className="size-4" /></Button>
                   <Button type="button" size="icon" variant="ghost" onClick={() => void toggleArchive(c)}
                     title={c.is_archived ? "Restore class" : "Archive class"}
                     aria-label={c.is_archived ? "Restore class" : "Archive class"}>
@@ -349,6 +371,11 @@ function DashboardPage() {
               maxLength={60}
               onKeyDown={(e) => e.key === "Enter" && create()}
             />
+            <datalist id="class-grade-options">{gradeSuggestions.map(g => <option key={g} value={g} />)}</datalist>
+            <div className="grid grid-cols-2 gap-3">
+              <Label className="space-y-2">Grade<Input aria-label="Class grade" list="class-grade-options" value={newGrade} onChange={e => setNewGrade(e.target.value)} /></Label>
+              <Label className="space-y-2">Stream (optional)<Input aria-label="Class stream" value={newStream} onChange={e => setNewStream(e.target.value)} /></Label>
+            </div>
             {terms.length === 0 ? (
               <div className="text-sm rounded-md border border-warning/40 bg-warning/10 text-warning-foreground p-3">
                 You have no academic terms yet.{" "}
@@ -382,6 +409,16 @@ function DashboardPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={!!editingClass} onOpenChange={open => !open && setEditingClass(null)}><DialogContent><DialogHeader><DialogTitle>Edit class</DialogTitle></DialogHeader>
+        {editingClass && <div className="space-y-3">
+          <Label className="block space-y-2">Class name<Input value={editingClass.name} onChange={e => setEditingClass({ ...editingClass, name: e.target.value })} /></Label>
+          <Label className="block space-y-2">Grade<Input aria-label="Edit class grade" list="edit-grade-options" value={editingClass.grade_level ?? ""} onChange={e => setEditingClass({ ...editingClass, grade_level: e.target.value })} /></Label>
+          <datalist id="edit-grade-options">{gradeSuggestions.map(g => <option key={g} value={g} />)}</datalist>
+          <Label className="block space-y-2">Stream (optional)<Input aria-label="Edit class stream" value={editingClass.stream ?? ""} onChange={e => setEditingClass({ ...editingClass, stream: e.target.value })} /></Label>
+        </div>}
+        <DialogFooter><Button variant="outline" onClick={() => setEditingClass(null)}>Cancel</Button><Button disabled={busy || !editingClass?.name.trim()} onClick={() => void editClass()}>Save class</Button></DialogFooter>
+      </DialogContent></Dialog>
 
       <ConfirmDialog
         open={!!confirmDelete}

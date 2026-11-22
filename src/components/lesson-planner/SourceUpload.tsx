@@ -28,8 +28,13 @@ export function SourceUpload({kind,data,userId,onDone}:{kind:'scheme'|'calendar'
     const form=new FormData();form.set('file',file);form.set('kind',kind);form.set('subject',subject);grades.forEach(g=>form.append('grade',g));
     const result=await extract({data:form});
     if(!result.ok) {setError(result.error);return;}
-    setReview(result.review);
-    if(result.review.kind==='calendar' && term==='new') setTerm(data.terms.find(t=>normalize(t.term_name)===normalize(result.review.term_name)&&normalize(t.academic_year)===normalize(result.review.academic_year))?.id??'new');
+    const found=result.review;
+    if(found.kind==='scheme') setReview({kind:'scheme',rows:found.rows.map(r=>({...r,performance_indicators:[...r.performance_indicators],key_words:r.key_words?[...r.key_words]:null,resources:r.resources?[...r.resources]:null}))});
+    else {
+      const name=found.term_name??'',year=found.academic_year??'';
+      setReview({kind:'calendar',rows:found.rows.map(r=>({...r})),term_name:name,academic_year:year});
+      if(term==='new') setTerm(data.terms.find(t=>normalize(t.term_name)===normalize(name)&&normalize(t.academic_year)===normalize(year))?.id??'new');
+    }
   },onError:()=>setError('The upload couldn’t be read. Please try again.')});
   const selectFile=(f:File|undefined)=>{
     if(!f) return;

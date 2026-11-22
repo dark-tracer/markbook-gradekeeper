@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as LessonPlannerRouteImport } from './routes/lesson-planner'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RoleSelectionRouteImport } from './routes/role-selection'
@@ -45,6 +46,11 @@ const DashboardRoute = DashboardRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LessonPlannerRoute = LessonPlannerRouteImport.update({
+  id: '/lesson-planner',
+  path: '/lesson-planner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
+  '/lesson-planner': typeof LessonPlannerRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/role-selection': typeof RoleSelectionRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AnalyticsRoute
   '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
+  '/lesson-planner': typeof LessonPlannerRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/role-selection': typeof RoleSelectionRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
+  '/lesson-planner': typeof LessonPlannerRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/role-selection': typeof RoleSelectionRoute
@@ -134,6 +143,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/dashboard'
     | '/help'
+    | '/lesson-planner'
     | '/login'
     | '/reset-password'
     | '/role-selection'
@@ -148,6 +158,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/dashboard'
     | '/help'
+    | '/lesson-planner'
     | '/login'
     | '/reset-password'
     | '/role-selection'
@@ -162,6 +173,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/dashboard'
     | '/help'
+    | '/lesson-planner'
     | '/login'
     | '/reset-password'
     | '/role-selection'
@@ -177,6 +189,7 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   DashboardRoute: typeof DashboardRoute
   HelpRoute: typeof HelpRoute
+  LessonPlannerRoute: typeof LessonPlannerRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RoleSelectionRoute: typeof RoleSelectionRoute
@@ -221,6 +234,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lesson-planner': {
+      id: '/lesson-planner'
+      path: '/lesson-planner'
+      fullPath: '/lesson-planner'
+      preLoaderRoute: typeof LessonPlannerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -281,6 +301,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   DashboardRoute: DashboardRoute,
   HelpRoute: HelpRoute,
+  LessonPlannerRoute: LessonPlannerRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RoleSelectionRoute: RoleSelectionRoute,

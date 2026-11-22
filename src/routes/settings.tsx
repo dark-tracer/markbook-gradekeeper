@@ -16,6 +16,7 @@ import { DEFAULT_SETTINGS, type Settings as GradingSettings } from "@/lib/gradin
 import { AlertCircle, RotateCcw, Sun, Moon, UserCog, ArrowLeftRight, Mail, Save, User } from "lucide-react";
 import { TermsSection } from "@/components/TermsSection";
 import { isPassingScore } from "@/lib/analytics";
+import { validDuration } from "@/lib/lesson-planner/model";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: 'Grading Settings | MarkBook' }, { name: "description", content: 'Manage your grading weights, display settings and academic terms.' }, { property: "og:title", content: 'Grading Settings | MarkBook' }, { property: "og:description", content: 'Manage your grading weights, display settings and academic terms.' }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -52,6 +53,10 @@ function SettingsPage() {
   const [subjectName, setSubjectName] = useState(profile?.subject_name ?? "");
   const [profileBusy, setProfileBusy] = useState(false);
   const [passingScore, setPassingScore] = useState("");
+  const [lessonDuration, setLessonDuration] = useState(60);
+  const [lessonReferences, setLessonReferences] = useState("");
+  const [schoolName, setSchoolName] = useState("");
+  const [plannerBusy, setPlannerBusy] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -69,6 +74,9 @@ function SettingsPage() {
       .maybeSingle()
       .then(({ data }) => {
         if (data) {
+          setLessonDuration(data.default_lesson_duration);
+          setLessonReferences(data.default_references ?? "");
+          setSchoolName(data.school_name ?? "");
           setPassingScore(data.minimum_passing_score?.toString() ?? "");
           setS({
             classwork_weight: Number(data.classwork_weight),
@@ -319,6 +327,25 @@ function SettingsPage() {
 
       {/* Terms section */}
       <TermsSection />
+      <section className="mt-8 space-y-4 border-y py-6">
+        <h2 className="text-xl font-bold">Lesson Planner</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Label className="space-y-2">School name<Input value={schoolName} onChange={e => setSchoolName(e.target.value)} /></Label>
+          <Label className="space-y-2">Default lesson duration (minutes)<Input aria-label="Default lesson duration" type="number" min={11} max={1440} value={lessonDuration} onChange={e => setLessonDuration(Number(e.target.value))} /></Label>
+          <Label className="space-y-2">Default references<Input value={lessonReferences} onChange={e => setLessonReferences(e.target.value)} /></Label>
+        </div>
+        {!validDuration(lessonDuration) && <p className="text-sm text-destructive">Enter a lesson duration from 11 to 1440 minutes.</p>}
+        <Button variant="outline" disabled={plannerBusy || !validDuration(lessonDuration)} onClick={async () => {
+          if(!user) return;
+          setPlannerBusy(true);
+          const { data: row } = await supabase.from("settings").select("id").eq("user_id", user.id).maybeSingle();
+          const payload = { user_id: user.id, default_lesson_duration: lessonDuration, default_references: lessonReferences.trim() || null, school_name: schoolName.trim() || null };
+          const { error } = await (row ? supabase.from("settings").update(payload).eq("id", row.id) : supabase.from("settings").insert(payload));
+          setPlannerBusy(false);
+          if(error) toast.error("Planner settings couldn’t be saved. Please try again.");
+          else toast.success("Planner settings saved");
+        }}>{plannerBusy ? "Saving…" : "Save planner settings"}</Button>
+      </section>
       <div className="mt-8">
         <h2 className="text-xl font-bold">Grading scheme</h2>
         <p className="text-muted-foreground text-sm mt-1">
