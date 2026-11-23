@@ -164,6 +164,7 @@ function DashboardPage() {
   }, [classes]);
 
   const create = async () => {
+    if (!user) return;
     const name = newName.trim();
     if (!name) {
       toast.error("Please enter a class name");
@@ -184,7 +185,7 @@ function DashboardPage() {
     setBusy(true);
     const { error } = await supabase
       .from("classes")
-      .insert({ user_id: user?.id, name, term_id: selectedTerm, grade_level: newGrade.trim() || null, stream: newStream.trim() || null });
+      .insert({ user_id: user.id, name, term_id: selectedTerm, grade_level: newGrade.trim() || null, stream: newStream.trim() || null });
     setBusy(false);
     if (error) {
       toast.error(safeMsg(error));
