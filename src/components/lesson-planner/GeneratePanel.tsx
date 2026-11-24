@@ -35,10 +35,11 @@ export function GeneratePanel({data,facilitator,onGenerate,busy}:{data:PlannerDa
     const next=schemes.find(s=>s.grade_level===grade&&s.week_number>(week?.week_number??0));
     const label=week?.label?.trim()||'Assessment';
     const format=formats[grade]??'Written';
+    const base=src.sub_strand.endsWith(` (${label})`)?src.sub_strand.slice(0,-label.length-3):src.sub_strand;
     return {grade,streams:grouped.map(c=>c.stream?.trim()).filter((s):s is string=>!!s),size:grouped.reduce((sum,c)=>sum+(c.students?.[0]?.count??0),0),references,facilitator:name,duration,
-      strand:src.strand||manual[grade]?.strand||'',sub_strand:assessment?`${src.sub_strand} (${label})`:src.sub_strand||manual[grade]?.sub_strand||'',
-      content_standard:assessment?`Learners demonstrate ${src.sub_strand} through the ${label}.`:src.content_standard,
-      performance_indicators:assessment?[...src.performance_indicators,`Complete the ${label}${format==='Practical'?' (practical)':''} independently`]:src.performance_indicators,
+      strand:src.strand||manual[grade]?.strand||'',sub_strand:assessment?`${base} (${label})`:src.sub_strand||manual[grade]?.sub_strand||'',
+      content_standard:assessment?`Learners demonstrate ${base} through the ${label}.`:src.content_standard,
+      performance_indicators:assessment?[...src.performance_indicators.filter(i=>!i.startsWith(`Complete the ${label}`)),`Complete the ${label}${format==='Practical'?' (practical)':''} independently`]:src.performance_indicators,
       core_competencies:src.core_competencies,key_words:src.key_words??[],resources:src.resources??[],topic:src.topic_number,
       assessment:assessment?format:null,next:next?`Teacher previews ${next.topic_number?`Topic ${next.topic_number} (${next.sub_strand})`:next.sub_strand}${nextCalendar?.week_type==='Break'?', which follows after the break':''}.`:'',
       starter_steps:[],main_steps:[],assessment_line:'',plenary_text:'',

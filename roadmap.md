@@ -11,7 +11,7 @@
 - [x] Verify the calculations and signed-in experience for both teacher roles.
 
 # Lesson Planner
-- [ ] Add class metadata, planner defaults, and private source storage.
-- [ ] Extract and review schemes and calendars before saving.
-- [ ] Generate, edit, save, and export weekly plans.
-- [ ] Verify the signed-in flow and Word layout.
+- [x] Add class metadata, planner defaults, and private source storage.
+- [x] Extract and review schemes and calendars before saving.
+- [x] Generate, edit, save, and export weekly plans.
+- [x] Verify the signed-in flow and Word layout.
