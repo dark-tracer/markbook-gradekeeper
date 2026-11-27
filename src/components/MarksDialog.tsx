@@ -1,3 +1,4 @@
+import { ExerciseDetailsFields, emptyDetails, detailsRow, describeDetails, type ExerciseDetails } from './ExerciseDetails';
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ type Props = {
   onCalculated: () => void;
 };
 
-type DBEntry = Entry & { id: string; created_at: string; test_number: number | null };
+type DBEntry = Entry & { id: string; created_at: string; test_number: number | null; given_on?: string | null; book?: string | null; workbook_page?: string | null };
 
 const CATS: { key: Entry["category"]; label: string }[] = [
   { key: "classwork", label: "Classwork" },
@@ -74,6 +75,7 @@ export function MarksDialog({
   // For new entry inputs per category
   const [newScore, setNewScore] = useState<Record<string, string>>({});
   const [newTotal, setNewTotal] = useState<Record<string, string>>({});
+  const [newDetails, setNewDetails] = useState<Record<string, ExerciseDetails>>({});
 
   const load = async () => {
     setLoading(true);
@@ -140,7 +142,7 @@ export function MarksDialog({
         const result = await saveTestScores(subjectId, test, [row], mode);
         if (result.conflicts.length) { setConflict(result.conflicts[0]); return; }
       } else {
-        const { error } = await supabase.from('score_entries').insert(row);
+        const { error } = await supabase.from('score_entries').insert({ ...row, ...detailsRow(newDetails[cat] ?? emptyDetails()) });
         if (error) throw error;
       }
     } catch (e) { toast.error(safeMsg(e)); return; }
@@ -149,6 +151,7 @@ export function MarksDialog({
     onCalculated();
     setNewScore((s) => ({ ...s, [cat]: "" }));
     setNewTotal((s) => ({ ...s, [cat]: "" }));
+    setNewDetails((s) => ({ ...s, [cat]: emptyDetails() }));
     toast.success("Score added");
     void load();
   };
@@ -387,6 +390,7 @@ export function MarksDialog({
                               <span className="ml-2 text-xs text-muted-foreground" title={new Date(e.created_at).toLocaleString()}>
                                 · Added {new Date(e.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
                               </span>
+                              {describeDetails(e) && <span className="ml-2 text-xs text-muted-foreground">· {describeDetails(e)}</span>}
                               {isBest && (
                                 <span className="ml-2 text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold">
                                   Best
@@ -409,6 +413,7 @@ export function MarksDialog({
                     )}
                     {cat.key === 'class_test' && <div className="mb-3"><ClassTestSelect entries={classTests} value={test} onChange={n => { chooseTest(n); setConflict(null); }} disabled={saving} /></div>}
                     {cat.key === 'class_test' && conflict && <div className="mb-3 space-y-2"><p role="alert" className="text-sm text-warning">{studentName} already has a score of {conflict.score} out of {conflict.total_possible} for Class Test {test}.</p><div className="flex flex-wrap gap-2"><Button disabled={saving} onClick={() => void addEntry('class_test', 'replace')}>Replace existing score</Button><Button variant="outline" onClick={() => setConflict(null)}>Cancel</Button></div></div>}
+                    {cat.key !== 'class_test' && <div className="mb-2"><ExerciseDetailsFields value={newDetails[cat.key] ?? emptyDetails()} onChange={v => setNewDetails(s => ({ ...s, [cat.key]: v }))} disabled={saving} /></div>}
                     <div className="flex items-end gap-2">
                       <div className="flex-1">
                         <label className="text-xs text-muted-foreground">Score</label>

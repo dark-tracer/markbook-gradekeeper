@@ -57,6 +57,13 @@
       "when": 1795770771631,
       "tag": "0007_fix_reset_classwork_homework",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795771194109,
+      "tag": "0008_exercise_details",
+      "breakpoints": true
     }
   ]
 }

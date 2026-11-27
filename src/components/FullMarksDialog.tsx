@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
 import { CATEGORY_LABEL, type ScoreEntry } from "@/lib/grading";
+import { ExerciseDetailsFields, emptyDetails, detailsRow } from './ExerciseDetails';
 import { ClassTestSelect, useTestChoice } from './ClassTestSelect';
 import { loadClassTests, saveTestScores } from '@/lib/classTestData';
 import type { TestEntry } from '@/lib/classTests';
@@ -36,6 +37,7 @@ export function FullMarksDialog({ open, classId, category, studentIds, subjectId
   const [total, setTotal] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [details, setDetails] = useState(emptyDetails);
 
   useEffect(() => {
     if (open) {
@@ -43,6 +45,7 @@ export function FullMarksDialog({ open, classId, category, studentIds, subjectId
       setTotal("");
       setError(null);
       setConflicts(null);
+      setDetails(emptyDetails());
       void loadClassTests(classId, subjectId).then(setTestEntries).catch(e => toast.error(safeMsg(e)));
     }
   }, [open, classId, subjectId]);
@@ -81,7 +84,7 @@ export function FullMarksDialog({ open, classId, category, studentIds, subjectId
         if (result.conflicts.length) { setConflicts(result.conflicts.length); return; }
         count = result.saved;
       } else {
-        const { error: err } = await supabase.from('score_entries').insert(rows);
+        const { error: err } = await supabase.from('score_entries').insert(rows.map(r => ({ ...r, ...detailsRow(details) })));
         if (err) throw err;
       }
       toast.success(`Full marks assigned to ${count} students.`);
@@ -111,6 +114,7 @@ export function FullMarksDialog({ open, classId, category, studentIds, subjectId
             <Input type="number" min={1} step="0.5" value={total} onChange={(e) => { setTotal(e.target.value); setError(null); }} />
           </div>
         </div>
+        {category !== 'class_test' && <ExerciseDetailsFields value={details} onChange={setDetails} disabled={saving} />}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {conflicts !== null && <div className="space-y-2"><p role="alert" className="text-sm text-warning">{conflicts} students already have a score for Class Test {test}.</p>
           <Button className="w-full whitespace-normal h-auto" disabled={saving} onClick={() => void confirm('replace')}>Replace existing scores for those students</Button>

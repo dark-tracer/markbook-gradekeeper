@@ -583,34 +583,43 @@ export type Database = {
       }
       score_entries: {
         Row: {
+          book: string | null
           category: Database["public"]["Enums"]["score_category"]
           created_at: string
+          given_on: string | null
           id: string
           score: number
           student_id: string
           subject_id: string | null
           test_number: number | null
           total_possible: number
+          workbook_page: string | null
         }
         Insert: {
+          book?: string | null
           category: Database["public"]["Enums"]["score_category"]
           created_at?: string
+          given_on?: string | null
           id?: string
           score: number
           student_id: string
           subject_id?: string | null
           test_number?: number | null
           total_possible: number
+          workbook_page?: string | null
         }
         Update: {
+          book?: string | null
           category?: Database["public"]["Enums"]["score_category"]
           created_at?: string
+          given_on?: string | null
           id?: string
           score?: number
           student_id?: string
           subject_id?: string | null
           test_number?: number | null
           total_possible?: number
+          workbook_page?: string | null
         }
         Relationships: [
           {
