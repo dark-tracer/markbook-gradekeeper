@@ -762,6 +762,51 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activity_student_counts: {
+        Args: {
+          _class_teacher: boolean
+          _include_archived: boolean
+          _subject: string
+          _term: string
+        }
+        Returns: {
+          class_id: string
+          class_name: string
+          ct: number
+          ct_last: string
+          cw: number
+          cw_last: string
+          hw: number
+          hw_last: string
+          student_id: string
+          student_name: string
+          subject_id: string
+          subject_name: string
+        }[]
+      }
+      class_activity_overview: {
+        Args: {
+          _class_teacher?: boolean
+          _include_archived?: boolean
+          _subject?: string
+          _term: string
+        }
+        Returns: {
+          class_id: string
+          class_name: string
+          class_test_given: number
+          class_test_last: string
+          classwork_given: number
+          classwork_last: string
+          has_subject_entries: boolean
+          homework_given: number
+          homework_last: string
+          student_count: number
+          students_behind: number
+          subject_id: string
+          subject_name: string
+        }[]
+      }
       class_analytics: {
         Args: {
           _include_archived?: boolean
@@ -795,6 +840,41 @@ export type Database = {
           _rows: Json
         }
         Returns: string[]
+      }
+      students_behind: {
+        Args: {
+          _category?: string
+          _class?: string
+          _class_teacher?: boolean
+          _filter_group?: boolean
+          _group_subject?: string
+          _include_archived?: boolean
+          _limit?: number
+          _offset?: number
+          _search?: string
+          _sort?: string
+          _subject?: string
+          _term: string
+        }
+        Returns: {
+          class_id: string
+          class_name: string
+          class_test_count: number
+          class_test_given: number
+          class_test_short: number
+          classwork_count: number
+          classwork_given: number
+          classwork_short: number
+          homework_count: number
+          homework_given: number
+          homework_short: number
+          student_id: string
+          student_name: string
+          subject_id: string
+          subject_name: string
+          total_missing: number
+          total_rows: number
+        }[]
       }
     }
     Enums: {

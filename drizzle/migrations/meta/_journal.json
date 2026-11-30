@@ -64,6 +64,13 @@
       "when": 1795771194109,
       "tag": "0008_exercise_details",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796043202965,
+      "tag": "0009_class_activity_overview",
+      "breakpoints": true
     }
   ]
 }
