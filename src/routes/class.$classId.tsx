@@ -65,6 +65,10 @@ import {
 import { ActivitySummaryPanel } from "@/components/ActivitySummaryPanel";
 
 export const Route = createFileRoute("/class/$classId")({
+  validateSearch: (search: Record<string, unknown>): { subject?: string; student?: string } => ({
+    ...(typeof search["subject"] === "string" ? { subject: search["subject"] } : {}),
+    ...(typeof search["student"] === "string" ? { student: search["student"] } : {}),
+  }),
   head: () => ({ meta: [{ title: 'Class Marks | MarkBook' }, { name: 'description', content: 'Record student marks and download individual class test scores with MarkBook.' }, { property: 'og:title', content: 'Class Marks | MarkBook' }, { property: 'og:description', content: 'Manage student marks and individual class tests.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   component: () => (
     <Protected>
@@ -123,6 +127,13 @@ function ClassDetailPage() {
   const [confirmDeleteStudent, setConfirmDeleteStudent] = useState<Student | null>(null);
   const [confirmDeleteSubject, setConfirmDeleteSubject] = useState<Subject | null>(null);
   const [marksFor, setMarksFor] = useState<Student | null>(null);
+  const linkSearch = Route.useSearch();
+  const [linkedOpened, setLinkedOpened] = useState(false);
+  useEffect(() => {
+    if (linkedOpened || !linkSearch.student) return;
+    const s = students.find((x) => x.id === linkSearch.student);
+    if (s) { setMarksFor(s); setLinkedOpened(true); }
+  }, [students, linkSearch.student, linkedOpened]);
   const [confirmCalcAll, setConfirmCalcAll] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [resetCwHwOpen, setResetCwHwOpen] = useState(false);
@@ -178,7 +189,8 @@ function ClassDetailPage() {
 
     if (isClassTeacher) {
       if ((subs ?? []).length > 0 && !activeSubject) {
-        setActiveSubject(subs![0].id);
+        const wanted = linkSearch.subject && subs!.find((s) => s.id === linkSearch.subject);
+        setActiveSubject(wanted ? wanted.id : subs![0].id);
       }
     }
     setLoading(false);

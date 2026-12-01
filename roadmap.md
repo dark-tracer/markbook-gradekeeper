@@ -15,3 +15,5 @@
 - [x] Extract and review schemes and calendars before saving.
 - [x] Generate, edit, save, and export weekly plans.
 - [x] Verify the signed-in flow and Word layout.
+# Class activity overview
+- [x] Count-only overview and students-behind list on the homepage, auto-refreshing.

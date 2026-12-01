@@ -10,6 +10,7 @@ import { InlineEdit } from "@/components/InlineEdit";
 import { gradeSuggestions } from "@/lib/lesson-planner/model";
 import { Label } from "@/components/ui/label";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ActivityOverview } from "@/components/ActivityOverview";
 import { RecentEntriesPanel } from "@/components/RecentEntriesPanel";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
@@ -253,6 +254,8 @@ function DashboardPage() {
           New class
         </Button>
       </div>
+
+      {user && <ActivityOverview userId={user.id} isClassTeacher={profile?.role === "class_teacher"} />}
 
       <div className="mt-8">
         {loading ? (
