@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Protected } from "@/components/Protected";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { groupedActivity } from "@/lib/activityOverview";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,7 +57,6 @@ import {
 } from "@/lib/grading";
 import {
   emptyActivity,
-  computeClassMaxes,
   studentStatus,
   countCellClass,
   type StudentActivity,
@@ -90,7 +90,7 @@ type ResultFull = {
   best_homework_entry_id: string | null;
   is_outdated: boolean;
 };
-type FullEntry = ScoreEntry & { id: string };
+type FullEntry = ScoreEntry & { id: string; student_id?: string; subject_id?: string | null };
 
 type Sort = "az" | "za" | "high" | "low";
 
@@ -241,7 +241,7 @@ function ClassDetailPage() {
       else if (s.category === "classwork") a.classwork++;
       else if (s.category === "class_test") a.class_test++;
       const arr = entriesMap[s.student_id];
-      if (arr) arr.push({ id: s.id, category: s.category, score: Number(s.score), total_possible: Number(s.total_possible) });
+      if (arr) arr.push({ id: s.id, student_id: s.student_id, subject_id: s.subject_id ?? null, category: s.category, score: Number(s.score), total_possible: Number(s.total_possible) });
     });
     (exams ?? []).forEach((e: any) => {
       const a = map[e.student_id];
@@ -897,13 +897,19 @@ function ClassDetailPage() {
   const outdatedCount = students.filter((st) => storedResultFor(st.id)?.is_outdated).length;
   const studentIdList = useMemo(() => students.map((st) => st.id), [students]);
 
-  const classMaxes = useMemo(
-    () => computeClassMaxes(students.map((s) => activity[s.id] ?? emptyActivity())),
-    [students, activity],
+  // Same counting as the homepage overview: Given is the highest student count per subject group.
+  const grouped = useMemo(
+    () => groupedActivity(students.map((s) => s.id), Object.values(entriesByStudent).flat().map((e) => ({ student_id: e.student_id ?? "", category: e.category, group: e.subject_id ?? "" }))),
+    [students, entriesByStudent],
   );
+  const classMaxes = grouped.given;
 
-  const statusFor = (sid: string): StudentStatus =>
-    studentStatus(activity[sid] ?? emptyActivity(), classMaxes);
+  const statusFor = (sid: string): StudentStatus => {
+    const st = studentStatus(activity[sid] ?? emptyActivity(), classMaxes);
+    if (st === "not_started") return st;
+    const sh = grouped.students[sid]?.short;
+    return sh && sh.homework + sh.classwork + sh.class_test > 0 ? "behind" : st;
+  };
 
   const visible = useMemo(() => {
     let arr = students.filter((s) => s.name.toLowerCase().includes(search.toLowerCase().trim()));

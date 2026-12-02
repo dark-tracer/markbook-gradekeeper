@@ -40,3 +40,37 @@ export function behindCsv(rows: BehindRow[]): string {
 
 export const behindCsvName = (d = new Date()) =>
   `MarkBook-Students-Behind-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.csv`;
+
+// "Given" = highest per-student count within a group (class, or class + subject for Class Teachers).
+// Totals across several groups add each group's Given; a student's shortfall adds each group's gap.
+export type Cat3 = "homework" | "classwork" | "class_test";
+export type Counts3 = Record<Cat3, number>;
+const CATS3: Cat3[] = ["homework", "classwork", "class_test"];
+const zero = (): Counts3 => ({ homework: 0, classwork: 0, class_test: 0 });
+
+export function groupedActivity(studentIds: string[], entries: { student_id: string; group: string; category: string }[]) {
+  const per = new Map<string, Map<string, Counts3>>();
+  for (const e of entries) {
+    if (!CATS3.includes(e.category as Cat3) || !studentIds.includes(e.student_id)) continue;
+    const g = per.get(e.group) ?? new Map<string, Counts3>();
+    per.set(e.group, g);
+    const c = g.get(e.student_id) ?? zero();
+    g.set(e.student_id, c);
+    c[e.category as Cat3]++;
+  }
+  const given = zero();
+  const students: Record<string, { counts: Counts3; short: Counts3 }> = {};
+  studentIds.forEach((id) => (students[id] = { counts: zero(), short: zero() }));
+  for (const g of per.values()) {
+    for (const k of CATS3) {
+      const gv = Math.max(0, ...[...g.values()].map((c) => c[k]));
+      given[k] += gv;
+      for (const id of studentIds) {
+        const n = g.get(id)?.[k] ?? 0;
+        students[id]!.counts[k] += n;
+        students[id]!.short[k] += gv - n;
+      }
+    }
+  }
+  return { given, students };
+}

@@ -19,3 +19,18 @@ describe("activity overview", () => {
     expect(relativeDays(new Date(2026, 10, 6).toISOString(), now)).toBe("3 weeks ago");
   });
 });
+
+import { groupedActivity } from "./activityOverview";
+describe("grouped activity", () => {
+  it("uses the highest student count per group as Given and adds groups", () => {
+    const r = groupedActivity(["a", "b"], [
+      { student_id: "a", group: "maths", category: "homework" },
+      { student_id: "a", group: "maths", category: "homework" },
+      { student_id: "b", group: "maths", category: "homework" },
+      { student_id: "b", group: "english", category: "homework" },
+    ]);
+    expect(r.given.homework).toBe(3);
+    expect(r.students["a"]!.short.homework).toBe(1);
+    expect(r.students["b"]!.short.homework).toBe(1);
+  });
+});

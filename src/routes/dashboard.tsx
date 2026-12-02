@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Protected } from "@/components/Protected";
 import { useAuth } from "@/lib/auth";
+import { groupedActivity } from "@/lib/activityOverview";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -123,17 +124,18 @@ function DashboardPage() {
     (studs ?? []).forEach((s: any) => sidToClass.set(s.id, s.class_id));
     const sids = (studs ?? []).map((s: any) => s.id);
     if (sids.length > 0) {
+      const ct = profile?.role === "class_teacher";
+      let sq = supabase.from("score_entries").select("student_id, category, subject_id").in("student_id", sids);
+      if (!ct) sq = sq.is("subject_id", null);
       const [{ data: scores }, { data: exams }] = await Promise.all([
-        supabase.from("score_entries").select("student_id, category").in("student_id", sids),
+        sq,
         supabase.from("exam_scores").select("student_id").in("student_id", sids),
       ]);
-      (scores ?? []).forEach((s: any) => {
-        const cid = sidToClass.get(s.student_id);
-        if (!cid || !map[cid]) return;
-        if (s.category === "homework") map[cid].homework++;
-        else if (s.category === "classwork") map[cid].classwork++;
-        else if (s.category === "class_test") map[cid].class_test++;
-      });
+      for (const cid of classIds) {
+        const ids = sids.filter((id: string) => sidToClass.get(id) === cid);
+        const g = groupedActivity(ids, (scores ?? []).filter((s: any) => sidToClass.get(s.student_id) === cid).map((s: any) => ({ student_id: s.student_id, category: s.category, group: s.subject_id ?? "" })));
+        map[cid] = { ...map[cid]!, ...g.given };
+      }
       (exams ?? []).forEach((e: any) => {
         const cid = sidToClass.get(e.student_id);
         if (cid && map[cid]) map[cid].examDone = true;
@@ -308,15 +310,15 @@ function DashboardPage() {
                   const a = activity[c.id] ?? { homework: 0, classwork: 0, class_test: 0, examDone: false };
                   return (
                     <div className="mt-3 flex items-center gap-3 flex-wrap text-xs">
-                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Homework entries">
+                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Homework given (highest count of any student)">
                         <Pencil className="h-3.5 w-3.5 text-sky-500" />
                         <span className="font-semibold text-foreground tabular-nums">{a.homework}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Classwork entries">
+                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Classwork given (highest count of any student)">
                         <BookOpen className="h-3.5 w-3.5 text-indigo-500" />
                         <span className="font-semibold text-foreground tabular-nums">{a.classwork}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Class test entries">
+                      <span className="inline-flex items-center gap-1 text-muted-foreground" title="Class tests given (highest count of any student)">
                         <ClipboardList className="h-3.5 w-3.5 text-violet-500" />
                         <span className="font-semibold text-foreground tabular-nums">{a.class_test}</span>
                       </span>
