@@ -17,12 +17,12 @@ function ClassTick({ x, y, payload, mobile }: { x: number; y: number; payload: {
   );
 }
 
-export function ClassAverageChart({ rows, mean, passingScore }: { rows: ClassFigure[]; mean: number | null; passingScore: number | null }) {
+export function ClassAverageChart({ rows, mean, passingScore, compact = false }: { rows: ClassFigure[]; mean: number | null; passingScore: number | null; compact?: boolean }) {
   const mobile = useIsMobile();
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border bg-card px-2 pt-4 sm:px-4" aria-label="Average final grade by class">
-        <ResponsiveContainer width="100%" minWidth={mobile ? 0 : Math.max(0, rows.length * 105)} height={mobile ? Math.max(225, rows.length * 52 + 54) : 360}>
+      <div className={compact ? "overflow-x-auto px-1 pt-2" : "overflow-x-auto rounded-lg border bg-card px-2 pt-4 sm:px-4"} aria-label="Average final grade by class">
+        <ResponsiveContainer width="100%" minWidth={mobile ? 0 : Math.max(0, rows.length * 105)} height={mobile ? Math.max(225, rows.length * 52 + 54) : compact ? 290 : 360}>
           <BarChart data={rows} layout={mobile ? "vertical" : "horizontal"} margin={{ top: 22, right: mobile ? 40 : 14, bottom: 10, left: 0 }} accessibilityLayer>
             <CartesianGrid stroke="var(--border)" vertical={mobile} horizontal={!mobile} />
             {mobile
@@ -50,8 +50,8 @@ export function ClassAverageChart({ rows, mean, passingScore }: { rows: ClassFig
         </ResponsiveContainer>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-        {mean !== null && <span className="flex items-center gap-2"><span className="w-5 border-t-2 border-dashed border-foreground" />Selected class average: {mean.toFixed(1)}%</span>}
-        {passingScore !== null && <span className="flex items-center gap-2"><span className="w-5 border-t-2 border-dotted border-primary" />Minimum passing score: {passingScore}%</span>}
+        {mean !== null && <span className="flex items-center gap-2"><span className="w-5 border-t-2 border-dashed border-foreground" />{compact ? `Average ${mean.toFixed(1)}` : `Selected class average: ${mean.toFixed(1)}%`}</span>}
+        {passingScore !== null && <span className="flex items-center gap-2"><span className="w-5 border-t-2 border-dotted border-primary" />{compact ? `Pass mark ${passingScore}` : `Minimum passing score: ${passingScore}%`}</span>}
       </div>
     </>
   );

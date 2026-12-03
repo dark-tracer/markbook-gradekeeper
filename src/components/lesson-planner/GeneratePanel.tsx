@@ -46,7 +46,7 @@ export function GeneratePanel({data,facilitator,onGenerate,busy}:{data:PlannerDa
     };
   });
   const blocked=busy||!calendar||!week||!grades.length||week.week_type==='Break'||!validDuration(duration)||!name.trim()||blocks.some(b=>!b.strand.trim()||!b.sub_strand.trim()||(assessment&&b.sub_strand.startsWith(' (')));
-  return <section className="space-y-4 border-t pt-5" aria-labelledby="generate-heading">
+  return <section className="space-y-4 border-t pt-5 scroll-mt-24" aria-labelledby="generate-heading">
     <h2 id="generate-heading" className="text-xl font-bold">Weekly plan</h2>
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <Label className="space-y-2">Subject<select aria-label="Plan subject" className="planner-select" value={subject} onChange={e=>setSubject(e.target.value)}><option value="" disabled>Choose subject</option>{subjects.map(s=><option key={s}>{s}</option>)}</select></Label>

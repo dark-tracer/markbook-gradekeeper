@@ -1,41 +1,23 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
-import { History, Trash2 } from "lucide-react";
-
-type Recent = {
-  id: string;
-  category: string;
-  score: number;
-  total_possible: number;
-  created_at: string;
-  student: string;
-  className: string;
-  subject: string | null;
-};
-
-const CAT_LABEL: Record<string, string> = {
-  classwork: "Classwork",
-  class_test: "Class Test",
-  homework: "Homework",
-};
+import { Trash2 } from "lucide-react";
+import { relativeTime } from "@/lib/dashboard";
 
 type ClassOpt = { id: string; name: string };
+type ActivityItem = { id: string; text: string; classId: string; createdAt: string };
+
+const CATEGORY: Record<string, string> = { classwork: "Classwork", class_test: "Class Test", homework: "Homework" };
+const relation = <T,>(value: T | T[] | null): T | null => Array.isArray(value) ? value[0] ?? null : value;
 
 export function RecentEntriesPanel({ classes, onChanged }: { classes: ClassOpt[]; onChanged?: () => void }) {
-  const [items, setItems] = useState<Recent[]>([]);
+  const [items, setItems] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [delOpen, setDelOpen] = useState(false);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -43,33 +25,38 @@ export function RecentEntriesPanel({ classes, onChanged }: { classes: ClassOpt[]
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("score_entries")
-      .select("id, category, score, total_possible, created_at, students(name, classes(name)), class_subjects(subject_name)")
-      .order("created_at", { ascending: false })
-      .limit(10);
-    setItems(
-      (data ?? []).map((r: any) => ({
-        id: r.id,
-        category: r.category,
-        score: r.score,
-        total_possible: r.total_possible,
-        created_at: r.created_at,
-        student: r.students?.name ?? "Unknown",
-        className: r.students?.classes?.name ?? "—",
-        subject: r.class_subjects?.subject_name ?? null,
-      })),
-    );
+    const [scores, calculations, students] = await Promise.all([
+      supabase.from("score_entries").select("id, category, test_number, created_at, students(name, classes(id, name))").order("created_at", { ascending: false }).limit(5),
+      supabase.from("calculated_results").select("id, calculated_at, students(name, classes(id, name))").order("calculated_at", { ascending: false }).limit(5),
+      supabase.from("students").select("id, name, created_at, classes(id, name)").order("created_at", { ascending: false }).limit(5),
+    ]);
+    const events: ActivityItem[] = [];
+    for (const row of scores.data ?? []) {
+      const student = relation(row.students);
+      const klass = relation(student?.classes ?? null);
+      if (!klass) continue;
+      const category = CATEGORY[row.category] ?? row.category;
+      events.push({ id: `score-${row.id}`, text: `${category}${row.test_number ? ` ${row.test_number}` : ""} score added for ${student?.name ?? "a student"} · ${klass.name}`, classId: klass.id, createdAt: row.created_at });
+    }
+    for (const row of calculations.data ?? []) {
+      const student = relation(row.students);
+      const klass = relation(student?.classes ?? null);
+      if (!klass) continue;
+      events.push({ id: `calc-${row.id}`, text: `Grades calculated for ${student?.name ?? "a student"} · ${klass.name}`, classId: klass.id, createdAt: row.calculated_at });
+    }
+    for (const row of students.data ?? []) {
+      const klass = relation(row.classes);
+      if (!klass) continue;
+      events.push({ id: `student-${row.id}`, text: `${row.name} added to ${klass.name}`, classId: klass.id, createdAt: row.created_at });
+    }
+    setItems(events.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5));
     setLoading(false);
-  };
+  }, []);
 
-  useEffect(() => {
-    void load();
-  }, [classes.length]);
+  useEffect(() => { void load(); }, [load, classes.length]);
 
-  // Build a query for entries added on the chosen day (local time), optionally limited to one class
   const range = () => {
     const start = new Date(`${date}T00:00:00`);
     const end = new Date(start);
@@ -79,136 +66,60 @@ export function RecentEntriesPanel({ classes, onChanged }: { classes: ClassOpt[]
 
   const studentIdsFor = async (cid: string) => {
     const { data } = await supabase.from("students").select("id").eq("class_id", cid);
-    return (data ?? []).map((s) => s.id);
+    return (data ?? []).map((student) => student.id);
   };
 
   useEffect(() => {
     if (!delOpen || !date) return;
     let cancelled = false;
-    (async () => {
+    void (async () => {
       const { start, end } = range();
-      let q = supabase
-        .from("score_entries")
-        .select("id", { count: "exact", head: true })
-        .gte("created_at", start)
-        .lt("created_at", end);
+      let query = supabase.from("score_entries").select("id", { count: "exact", head: true }).gte("created_at", start).lt("created_at", end);
       if (classId) {
         const ids = await studentIdsFor(classId);
         if (ids.length === 0) return !cancelled && setCount(0);
-        q = q.in("student_id", ids);
+        query = query.in("student_id", ids);
       }
-      const { count: c } = await q;
-      if (!cancelled) setCount(c ?? 0);
+      const { count: total } = await query;
+      if (!cancelled) setCount(total ?? 0);
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [delOpen, date, classId]);
 
   const doDelete = async () => {
     if (!count) return;
     setBusy(true);
     const { start, end } = range();
-    let q = supabase.from("score_entries").delete().gte("created_at", start).lt("created_at", end);
-    if (classId) {
-      const ids = await studentIdsFor(classId);
-      q = q.in("student_id", ids);
-    }
-    const { error } = await q;
+    let query = supabase.from("score_entries").delete().gte("created_at", start).lt("created_at", end);
+    if (classId) query = query.in("student_id", await studentIdsFor(classId));
+    const { error } = await query;
     setBusy(false);
     if (error) return toast.error(safeMsg(error));
     toast.success(`Deleted ${count} entr${count === 1 ? "y" : "ies"}. Recalculate affected students.`);
     setDelOpen(false);
     void load();
+    window.dispatchEvent(new Event("markbook:activity-changed"));
     onChanged?.();
   };
 
-  return (
-    <Card className="mt-8 p-5">
-      <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
-        <h2 className="font-semibold text-lg flex items-center gap-2">
-          <History className="h-5 w-5 text-primary" /> Recent entries
-        </h2>
-        <Button size="sm" variant="outline" onClick={() => setDelOpen(true)}>
-          <Trash2 className="h-4 w-4 mr-1.5" /> Delete entries by date
-        </Button>
-      </div>
-      {loading ? (
-        <div className="text-sm text-muted-foreground">Loading…</div>
-      ) : items.length === 0 ? (
-        <div className="text-sm text-muted-foreground">No entries yet.</div>
-      ) : (
-        <ul className="divide-y">
-          {items.map((e) => (
-            <li key={e.id} className="py-2 flex items-center justify-between gap-3 text-sm flex-wrap">
-              <div className="min-w-0">
-                <span className="font-medium">{e.student}</span>
-                <span className="text-muted-foreground"> · {e.className}</span>
-                <span className="text-muted-foreground">
-                  {" "}· {CAT_LABEL[e.category] ?? e.category}
-                  {e.subject ? ` (${e.subject})` : ""}
-                </span>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="tabular-nums font-medium">
-                  {e.score}/{e.total_possible}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {new Date(e.created_at).toLocaleString(undefined, {
-                    day: "numeric",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <Dialog open={delOpen} onOpenChange={setDelOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete entries by date</DialogTitle>
-            <DialogDescription>
-              Removes every Classwork, Class Test and Homework entry added on the chosen day. Exam scores are not affected.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs text-muted-foreground">Date added</label>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </div>
-            <div>
-              <label className="text-xs text-muted-foreground">Class</label>
-              <select
-                value={classId}
-                onChange={(e) => setClassId(e.target.value)}
-                className="mt-1 w-full h-9 rounded-md border border-input bg-card px-2 text-sm"
-              >
-                <option value="">All classes</option>
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="text-sm">
-              {count === null ? "Counting…" : `${count} entr${count === 1 ? "y" : "ies"} will be deleted.`}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDelOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={doDelete} disabled={busy || !count}>
-              {busy ? "Deleting…" : "Delete entries"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
-  );
+  return <Card id="recent-activity" className="rounded-2xl p-5 shadow-none">
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold">Recent Activity</h2>
+      <Button size="icon" variant="ghost" title="Delete entries by date" aria-label="Delete entries by date" onClick={() => setDelOpen(true)}><Trash2 className="size-4" /></Button>
+    </div>
+    {loading ? <p className="text-sm text-muted-foreground">Loading activity…</p> : items.length === 0 ? <p className="text-sm text-muted-foreground">No recent activity yet.</p> : <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[3px] before:top-2 before:w-px before:bg-border">
+      {items.map((item) => <li key={item.id} className="relative pl-5 text-sm"><span className="absolute left-0 top-[7px] size-[7px] rounded-full bg-primary" /><Link to="/class/$classId" params={{ classId: item.classId }} className="block leading-5 hover:text-primary">{item.text}</Link><time className="mt-0.5 block text-xs text-muted-foreground" dateTime={item.createdAt}>{relativeTime(item.createdAt)}</time></li>)}
+    </ol>}
+    <Dialog open={delOpen} onOpenChange={setDelOpen}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Delete entries by date</DialogTitle><DialogDescription>Removes every Classwork, Class Test and Homework entry added on the chosen day. Exam scores are not affected.</DialogDescription></DialogHeader>
+        <div className="space-y-3">
+          <div><label className="text-xs text-muted-foreground" htmlFor="activity-delete-date">Date added</label><Input id="activity-delete-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
+          <div><label className="text-xs text-muted-foreground" htmlFor="activity-delete-class">Class</label><select id="activity-delete-class" value={classId} onChange={(event) => setClassId(event.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-card px-2 text-sm"><option value="">All classes</option>{classes.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></div>
+          <p className="text-sm">{count === null ? "Counting…" : `${count} entr${count === 1 ? "y" : "ies"} will be deleted.`}</p>
+        </div>
+        <DialogFooter><Button variant="outline" onClick={() => setDelOpen(false)}>Cancel</Button><Button variant="destructive" onClick={() => void doDelete()} disabled={busy || !count}>{busy ? "Deleting…" : "Delete entries"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </Card>;
 }

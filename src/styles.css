@@ -45,7 +45,9 @@
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-active: var(--sidebar-active);
   --color-sidebar-border: var(--sidebar-border);
-  --font-sans: Arial, "Helvetica Neue", Helvetica, system-ui, -apple-system, sans-serif;
+  --font-sans: Inter, "Helvetica Neue", Helvetica, system-ui, -apple-system, sans-serif;
+  --shadow-card: 0 1px 2px color-mix(in oklab, var(--foreground) 4%, transparent), 0 4px 16px color-mix(in oklab, var(--foreground) 3%, transparent);
+  --shadow-card-elevated: 0 2px 4px color-mix(in oklab, var(--foreground) 5%, transparent), 0 12px 28px color-mix(in oklab, var(--foreground) 7%, transparent);
 }
 
 :root {
@@ -88,7 +90,7 @@
   --ring: oklch(0.546 0.213 263.5);
 
   /* Dark sidebar */
-  --sidebar: oklch(0.22 0.04 263);
+  --sidebar: oklch(0.205 0.035 263);
   --sidebar-foreground: oklch(0.95 0.01 250);
   --sidebar-muted: oklch(0.7 0.03 260);
   --sidebar-active: oklch(0.546 0.213 263.5);
