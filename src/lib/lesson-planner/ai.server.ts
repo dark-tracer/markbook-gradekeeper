@@ -18,7 +18,7 @@ async function json<T>(schema: z.ZodType<T,z.ZodTypeDef,unknown>, instructions: 
   throw new Error('invalid output');
 }
 
-const schemeResult=z.object({rows:z.array(schemeRow.extend({week_number:z.number().int().nonnegative(),core_competencies:z.union([z.string(),z.array(z.string())]).transform(value=>Array.isArray(value)?value.join(', '):value)}))});
+const schemeResult=z.object({rows:z.array(schemeRow.extend({week_number:z.number().int().nonnegative(),core_competencies:z.union([z.string(),z.array(z.string()),z.null(),z.undefined()]).transform(value=>Array.isArray(value)?value.join(', '):value??'')}))});
 const calendarResult=calendarExtraction.extend({rows:z.array(calendarExtraction.shape.rows.element.extend({week_number:z.number().int().nonnegative()}))});
 export async function extractSchedule(text:string, kind:'scheme'|'calendar', grades:string[], subject:string) {
   const chunks=textChunks(text);
