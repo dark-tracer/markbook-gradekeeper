@@ -162,7 +162,7 @@ function DashboardPage() {
   const del = async () => {
     if (!confirmDelete) return;
     const { error } = await supabase.from("classes").delete().eq("id", confirmDelete.id);
-    if (error) return toast.error(safeMsg(error));
+    if (error) { toast.error(safeMsg(error)); return; }
     toast.success("Class deleted");
     setConfirmDelete(null);
     await load();

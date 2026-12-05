@@ -10,7 +10,7 @@ export async function plannerData(userId:string) {
     supabase.from('scheme_of_work_weeks').select('*').order('week_number'),
     supabase.from('academic_calendars').select('*').order('created_at',{ascending:false}),
     supabase.from('calendar_weeks').select('*').order('start_date'),
-    supabase.from('lesson_plans').select('id,subject,week_number,grades,updated_at').order('updated_at',{ascending:false}),
+    supabase.from('lesson_plans').select('id,subject,week_number,grades,updated_at,calendar_id').order('updated_at',{ascending:false}),
   ]);
   for(const res of [classes,subjects,terms,settings,schemes,calendars,weeks,plans]) if(res.error) throw res.error;
   return {classes:classes.data??[],subjects:subjects.data??[],terms:terms.data??[],settings:settings.data,schemes:schemes.data??[],calendars:calendars.data??[],weeks:weeks.data??[],plans:plans.data??[]};

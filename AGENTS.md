@@ -6,3 +6,4 @@
 - Render lesson previews and Word exports from the same validated plan model so the download reflects the teacher’s edits.- Exercise details (date given, workbook/exercise book, workbook page) apply to Classwork and Homework only.
 - Compute homepage activity counts (Given = highest student count per group) in security-invoker RPCs over score_entries so ownership rules apply and no scores reach the browser.
 - Class cards and the class page derive "Given" with groupedActivity in src/lib/activityOverview.ts (highest student count per class/subject group) so they match the homepage overview RPCs.
+- Dashboard homepage summaries (class activity, behind counts, tips) derive from the security-invoker overview RPCs via pure helpers in src/lib/dashboard.ts, so no scores reach the browser and rules stay testable.

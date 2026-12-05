@@ -19,6 +19,6 @@
 - [x] Count-only overview and students-behind list on the homepage, auto-refreshing.
 
 # Dashboard homepage redesign
-- [ ] Rebuild the homepage hierarchy, navigation, search, stats, class cards, performance, planner, tips, behind list, and activity from the uploaded brief.
-- [ ] Preserve live teacher data, role/subject scoping, useful controls, dark mode, and responsive behavior.
-- [ ] Test calculations and interactions; verify the signed-in desktop and mobile experience.
+- [x] Rebuild the homepage hierarchy, navigation, search, stats, class cards, performance, planner, tips, behind list, and activity from the uploaded brief.
+- [x] Preserve live teacher data, role/subject scoping, useful controls, dark mode, and responsive behavior.
+- [x] Test calculations and interactions; verify the signed-in desktop and mobile experience.
