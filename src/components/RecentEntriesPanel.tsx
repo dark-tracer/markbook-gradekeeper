@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { safeMsg } from "@/lib/safe-error";
 import { Trash2 } from "lucide-react";
 import { relativeTime } from "@/lib/dashboard";
+import { moveNoticesSchema } from "@/lib/studentMove";
 
 type ClassOpt = { id: string; name: string };
 type ActivityItem = { id: string; text: string; classId: string; createdAt: string };
@@ -27,12 +28,15 @@ export function RecentEntriesPanel({ classes, onChanged }: { classes: ClassOpt[]
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [scores, calculations, students] = await Promise.all([
+    const [scores, calculations, students, moves] = await Promise.all([
       supabase.from("score_entries").select("id, category, test_number, created_at, students(name, classes(id, name))").order("created_at", { ascending: false }).limit(5),
       supabase.from("calculated_results").select("id, calculated_at, students(name, classes(id, name))").order("calculated_at", { ascending: false }).limit(5),
       supabase.from("students").select("id, name, created_at, classes(id, name)").order("created_at", { ascending: false }).limit(5),
+      supabase.rpc("recent_student_moves"),
     ]);
     const events: ActivityItem[] = [];
+    const parsedMoves = moveNoticesSchema.safeParse(moves.data);
+    if (!moves.error && parsedMoves.success) for (const event of parsedMoves.data) events.push({ id: `move-${event.id}`, text: event.message, classId: event.target_id, createdAt: event.created_at });
     for (const row of scores.data ?? []) {
       const student = relation(row.students);
       const klass = relation(student?.classes ?? null);
@@ -56,6 +60,11 @@ export function RecentEntriesPanel({ classes, onChanged }: { classes: ClassOpt[]
   }, []);
 
   useEffect(() => { void load(); }, [load, classes.length]);
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener("markbook:activity-changed", refresh);
+    return () => window.removeEventListener("markbook:activity-changed", refresh);
+  }, [load]);
 
   const range = () => {
     const start = new Date(`${date}T00:00:00`);

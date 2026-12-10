@@ -63,6 +63,9 @@ import {
   type StudentStatus,
 } from "@/lib/activity";
 import { ActivitySummaryPanel } from "@/components/ActivitySummaryPanel";
+import { MoveStudentDialog, useMoveAvailability } from "@/components/MoveStudentDialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ArrowRight, MoreHorizontal } from "lucide-react";
 
 export const Route = createFileRoute("/class/$classId")({
   validateSearch: (search: Record<string, unknown>): { subject?: string; student?: string } => ({
@@ -77,7 +80,7 @@ export const Route = createFileRoute("/class/$classId")({
   ),
 });
 
-type Klass = { id: string; name: string };
+type Klass = { id: string; name: string; marks_locked: boolean };
 type Subject = { id: string; subject_name: string };
 type Student = { id: string; name: string };
 type Result = { student_id: string; subject_id: string | null; final_grade: number };
@@ -127,6 +130,8 @@ function ClassDetailPage() {
   const [confirmDeleteStudent, setConfirmDeleteStudent] = useState<Student | null>(null);
   const [confirmDeleteSubject, setConfirmDeleteSubject] = useState<Subject | null>(null);
   const [marksFor, setMarksFor] = useState<Student | null>(null);
+  const [moveFor, setMoveFor] = useState<Student | null>(null);
+  const moveReason = useMoveAvailability(classId, klass?.name ?? "this class", klass?.marks_locked ?? false);
   const linkSearch = Route.useSearch();
   const [linkedOpened, setLinkedOpened] = useState(false);
   useEffect(() => {
@@ -151,7 +156,7 @@ function ClassDetailPage() {
   const loadAll = async () => {
     setLoading(true);
     const [{ data: c }, { data: subs }, { data: studs }, { data: res }, { data: sett }] = await Promise.all([
-      supabase.from("classes").select("id,name").eq("id", classId).maybeSingle(),
+      supabase.from("classes").select("id,name,marks_locked").eq("id", classId).maybeSingle(),
       supabase.from("class_subjects").select("id,subject_name").eq("class_id", classId).order("created_at"),
       supabase.from("students").select("id,name").eq("class_id", classId).order("name"),
       supabase
@@ -1359,14 +1364,13 @@ function ClassDetailPage() {
                     >
                       <FileText className="h-3.5 w-3.5 mr-1" /> Summary
                     </Button>
-                    <button
-                      onClick={() => setConfirmDeleteStudent(s)}
-                      className="rounded p-1.5 hover:bg-destructive/10 text-destructive transition"
-                      aria-label="Delete student"
-                      title="Delete student"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${s.name}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <span title={moveReason ?? undefined}><DropdownMenuItem disabled={!!moveReason} onSelect={() => setMoveFor(s)}><ArrowRight className="size-4" />Move to another class</DropdownMenuItem></span>
+                        <DropdownMenuItem className="text-destructive" onSelect={() => setConfirmDeleteStudent(s)}><Trash2 className="size-4" />Delete student</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                   {info.missing.length > 0 && (
                     <div className="mt-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
@@ -1506,6 +1510,7 @@ function ClassDetailPage() {
         </DialogContent>
       </Dialog>
 
+      {moveFor && <MoveStudentDialog student={moveFor} sourceId={classId} onClose={() => setMoveFor(null)} onMoved={async () => { await loadAll(); }} />}
       {marksFor && (
         <MarksDialog
           open={!!marksFor}

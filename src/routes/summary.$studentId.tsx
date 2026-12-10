@@ -9,6 +9,8 @@ import { Sonner } from "@/components/Sonner";
 import { Printer, ArrowLeft } from "lucide-react";
 import { calculateResult, bestEntry, gradeColorClass, beceGrade, beceColorClass, missingCategoryMessage, type Settings as GradingSettings, DEFAULT_SETTINGS } from "@/lib/grading";
 import { Star } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { MoveStudentDialog, useMoveAvailability } from "@/components/MoveStudentDialog";
 
 type SearchParams = { subject?: string };
 
@@ -30,6 +32,11 @@ function SummaryPage() {
   const [loading, setLoading] = useState(true);
   const [studentName, setStudentName] = useState("");
   const [className, setClassName] = useState("");
+  const [classId, setClassId] = useState("");
+  const [marksLocked, setMarksLocked] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const moveReason = useMoveAvailability(classId, className, marksLocked);
   const [subjectName, setSubjectName] = useState<string | null>(null);
   const [entries, setEntries] = useState<ScoreEntry[]>([]);
   const [examScore, setExamScore] = useState<number | null>(null);
@@ -44,11 +51,13 @@ function SummaryPage() {
       setLoading(true);
       const { data: stud } = await supabase
         .from("students")
-        .select("id, name, class_id, classes(name, term_id)")
+        .select("id, name, class_id, classes(name, term_id, marks_locked)")
         .eq("id", studentId)
         .maybeSingle();
       if (stud) {
         setStudentName(stud.name);
+        setClassId(stud.class_id);
+        setMarksLocked(stud.classes?.marks_locked ?? false);
         setClassName((stud as any).classes?.name ?? "");
         const termId = (stud as any).classes?.term_id ?? null;
         if (termId) {
@@ -102,7 +111,7 @@ function SummaryPage() {
       }
       setLoading(false);
     })();
-  }, [user, studentId, subjectId]);
+  }, [user, studentId, subjectId, revision]);
 
   if (authLoading) return null;
   if (!user) return <Navigate to="/login" />;
@@ -135,10 +144,15 @@ function SummaryPage() {
         <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/dashboard" })}>
           <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
         </Button>
+        <div className="flex flex-wrap justify-end gap-2"><span title={moveReason ?? undefined}><Button variant="outline" disabled={!!moveReason} onClick={() => setMoveOpen(true)}><ArrowRight className="size-4" />Move to another class</Button></span>
         <Button onClick={() => window.print()}>
           <Printer className="h-4 w-4 mr-1.5" /> Print
-        </Button>
+        </Button></div>
       </div>
+      {moveOpen && <MoveStudentDialog student={{ id: studentId, name: studentName }} sourceId={classId} onClose={() => setMoveOpen(false)} onMoved={async (_target, mapping) => {
+        if (subjectId && mapping[subjectId]) await navigate({ to: "/summary/$studentId", params: { studentId }, search: { subject: mapping[subjectId] }, replace: true });
+        setRevision((value) => value + 1);
+      }} />}
 
       <div className="print-area max-w-3xl mx-auto bg-white shadow-sm my-6 p-10 print:p-0 print:my-0 print:max-w-none print:shadow-none">
         {/* Header */}

@@ -22,3 +22,9 @@
 - [x] Rebuild the homepage hierarchy, navigation, search, stats, class cards, performance, planner, tips, behind list, and activity from the uploaded brief.
 - [x] Preserve live teacher data, role/subject scoping, useful controls, dark mode, and responsive behavior.
 - [x] Test calculations and interactions; verify the signed-in desktop and mobile experience.
+
+# Move students between classes
+- [ ] Add an owner-checked atomic move with complete subject mapping and preserved records.
+- [ ] Add the two-step move dialog to student actions and summary header.
+- [ ] Refresh class-dependent reports and show saved move activity/notifications.
+- [ ] Test security, preservation, and the signed-in desktop/mobile flow.

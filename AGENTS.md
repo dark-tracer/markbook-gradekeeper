@@ -1,4 +1,7 @@
 # Architecture rules
+- Move students through a security-invoker transactional RPC; a narrow student trigger remaps immutable score-history subject links without changing audit values.
+- Store move notices on the student and read them through an owner-scoped RPC so activity and notifications survive navigation without new tables.
+- Invalidate query caches and broadcast markbook:activity-changed after membership changes so class counts and reporting refresh without reloading.
 - Keep class-test numbering, CSV serialization, and conflict grouping in a shared pure module so all entry methods follow the same rules.
 - Use RLS-scoped transactional database functions for class-test writes and batch labels; audit score-value changes, not label-only edits.
 - Aggregate class analytics in a security-invoker database function so ownership rules apply and individual grades never leave the database for comparisons.

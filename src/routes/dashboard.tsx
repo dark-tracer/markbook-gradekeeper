@@ -59,6 +59,7 @@ function DashboardPage() {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [behindCategory, setBehindCategory] = useState<BehindCategory>("all");
+  const [membershipRevision, setMembershipRevision] = useState(0);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -96,6 +97,11 @@ function DashboardPage() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadActivity(); }, [loadActivity]);
   useEffect(() => {
+    const refresh = () => { void load(); void loadActivity(); setMembershipRevision((value) => value + 1); };
+    window.addEventListener("markbook:activity-changed", refresh);
+    return () => window.removeEventListener("markbook:activity-changed", refresh);
+  }, [load, loadActivity]);
+  useEffect(() => {
     if (!user) return;
     const channel = supabase.channel("dashboard-activity").on("postgres_changes", { event: "*", schema: "public", table: "score_entries" }, () => { void loadActivity(); window.dispatchEvent(new Event("markbook:activity-changed")); }).subscribe();
     return () => { void supabase.removeChannel(channel); };
@@ -117,7 +123,7 @@ function DashboardPage() {
       setAnalyticsLoading(false);
     });
     return () => { live = false; };
-  }, [performanceTerm, performanceSubject, isClassTeacher]);
+  }, [performanceTerm, performanceSubject, isClassTeacher, membershipRevision]);
 
   const activeTerm = terms.find((item) => item.is_active) ?? terms[0];
   const activity = useMemo(() => activityByClass(groups), [groups]);
