@@ -1,4 +1,5 @@
 # Architecture rules
+- Serialize CA/exam student CSV rows through a pure helper using saved converted category scores, preserving existing total columns and blank missing values.
 - Move students through a security-invoker transactional RPC; a narrow student trigger remaps immutable score-history subject links without changing audit values.
 - Store move notices on the student and read them through an owner-scoped RPC so activity and notifications survive navigation without new tables.
 - Invalidate query caches and broadcast markbook:activity-changed after membership changes so class counts and reporting refresh without reloading.

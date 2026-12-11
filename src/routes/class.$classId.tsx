@@ -46,6 +46,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { MarksDialog } from "@/components/MarksDialog";
 import { serializeMidtermCsv, parseMidtermCsv } from "@/lib/midtermCsv";
+import { caExamStudentRow, csvField, type CaExamResult } from "@/lib/caExamCsv";
 import {
   calculateResult,
   bestEntry,
@@ -502,6 +503,7 @@ function ClassDetailPage() {
 
   // ---- CA & EXAM TOTALS EXPORT ----
   const exportCaExam = async () => {
+    if (!user) return;
     if (students.length === 0) {
       toast.error("No students in this class");
       return;
@@ -515,7 +517,7 @@ function ClassDetailPage() {
 
     let cq = supabase
       .from("calculated_results")
-      .select("student_id, ca_total")
+      .select("student_id, ca_total, classwork_converted, classtest_converted, homework_converted")
       .in("student_id", ids);
     cq = subjectId ? cq.eq("subject_id", subjectId) : cq.is("subject_id", null);
 
@@ -532,27 +534,24 @@ function ClassDetailPage() {
         supabase
           .from("academic_terms")
           .select("term_name, academic_year")
-          .eq("user_id", user!.id)
+          .eq("user_id", user.id)
           .eq("is_active", true)
           .maybeSingle(),
       ]);
     if (caErr) return toast.error(safeMsg(caErr));
     if (exErr) return toast.error(safeMsg(exErr));
 
-    const caMap = new Map<string, number>();
-    ((caRows ?? []) as any[]).forEach((r) => caMap.set(r.student_id, Number(r.ca_total)));
+    const caMap = new Map<string, CaExamResult>();
+    (caRows ?? []).forEach((r) => caMap.set(r.student_id, r));
     const examMap = new Map<string, number>();
-    ((examRows ?? []) as any[]).forEach((r) => examMap.set(r.student_id, Number(r.score)));
+    (examRows ?? []).forEach((r) => examMap.set(r.student_id, Number(r.score)));
 
     const subjName =
       isClassTeacher && activeSubject
         ? subjects.find((s) => s.id === activeSubject)?.subject_name ?? ""
         : "";
 
-    const esc = (v: string) => {
-      const s = String(v ?? "");
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
+    const esc = csvField;
     const lines: string[] = [];
     lines.push(
       "academic_year_id,academic_year,term,exam_category,class_id,class_name,division,subject_id,subject_name,branch_scope_id,branch_scope_name,max_class_mark,max_exam_mark",
@@ -576,24 +575,10 @@ function ClassDetailPage() {
     );
     lines.push("");
     lines.push(
-      "student_id,admission_number,roll_no,student_name,branch_id,branch_name,class_score_raw_100,exam_score_raw_100,attendance_status",
+      `student_id,admission_number,roll_no,student_name,branch_id,branch_name,class_score_raw_100,exam_score_raw_100,attendance_status,classwork_score_${settings.classwork_weight},class_test_score_${settings.classtest_weight},homework_score_${settings.homework_weight}`,
     );
     students.forEach((s, i) => {
-      const ca = caMap.has(s.id) ? Math.round(caMap.get(s.id)!) : "";
-      const ex = examMap.has(s.id) ? Math.round(examMap.get(s.id)!) : "";
-      lines.push(
-        [
-          esc(s.id),
-          "",
-          `G${i + 1}`,
-          esc(s.name),
-          "",
-          "",
-          ca,
-          ex,
-          "Present(P)",
-        ].join(","),
-      );
+      lines.push(caExamStudentRow(s, i, caMap.get(s.id), examMap.get(s.id)));
     });
 
     const csv = lines.join("\n");
