@@ -94,7 +94,7 @@ export function MoveStudentDialog({ student, sourceId, onClose, onMoved }: {
     window.dispatchEvent(new Event("markbook:activity-changed"));
     void queryClient.invalidateQueries();
     void router.invalidate();
-    try { await onMoved(target.id, data.mapping); } finally { setBusy(false); onClose(); }
+    try { await onMoved(target.id, data.mapping); } catch { toast.warning("Student moved successfully. Refresh to see the updated class."); } finally { setBusy(false); onClose(); }
   };
 
   const ready = details && validSubjectMapping(details.subjects, subjects, mapping);

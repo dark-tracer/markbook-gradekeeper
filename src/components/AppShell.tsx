@@ -4,10 +4,11 @@ import { useTheme } from "@/lib/theme";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon, HelpCircle, CalendarDays, ChartNoAxesColumnIncreasing, BookOpen, Archive, Search, Bell, UserRound } from "lucide-react";
+import { LayoutGrid, Settings as SettingsIcon, Info, LogOut, Menu, X, Sun, Moon, HelpCircle, CalendarDays, ChartNoAxesColumnIncreasing, BookOpen, Archive, Search, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Sonner } from "@/components/Sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { MoveNotifications } from "@/components/MoveNotifications";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutGrid, search: {} },
@@ -182,7 +183,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu className="size-5" /></Button>
         <div className="min-w-0 flex-1">{searchBox}</div>
         <button onClick={toggle} aria-label={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground">{mode === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}</button>
-        <Link to="/dashboard" search={{}} hash="students-behind" aria-label={`${attentionCount} students need attention`} title="Students needing attention" className="relative flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"><Bell className="size-5" />{attentionCount > 0 && <span className="absolute right-0 top-0 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-semibold leading-4 text-destructive-foreground">{attentionCount > 99 ? "99+" : attentionCount}</span>}</Link>
+        <MoveNotifications attentionCount={attentionCount} />
         <Link to="/settings" aria-label="Open profile settings" className="shrink-0">{avatar}</Link>
       </header>
       <main className="print-area"><div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-8 sm:py-8">{children}</div></main>

@@ -78,6 +78,13 @@
       "when": 1796917896864,
       "tag": "0010_move_students_between_classes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796979224131,
+      "tag": "0011_guard_direct_student_class_changes",
+      "breakpoints": true
     }
   ]
 }

@@ -102,8 +102,9 @@ export function ActivityOverview({ userId, isClassTeacher }: { userId: string; i
     const onFocus = () => void latest.current();
     const onVis = () => { if (document.visibilityState === "visible") onFocus(); };
     window.addEventListener("focus", onFocus);
+    window.addEventListener("markbook:activity-changed", onFocus);
     document.addEventListener("visibilitychange", onVis);
-    return () => { clearTimeout(t); supabase.removeChannel(ch); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onVis); };
+    return () => { clearTimeout(t); supabase.removeChannel(ch); window.removeEventListener("focus", onFocus); window.removeEventListener("markbook:activity-changed", onFocus); document.removeEventListener("visibilitychange", onVis); };
   }, []);
   useEffect(() => setLimit(10), [group, cat, search, sort2, base]);
 

@@ -24,7 +24,7 @@
 - [x] Test calculations and interactions; verify the signed-in desktop and mobile experience.
 
 # Move students between classes
-- [ ] Add an owner-checked atomic move with complete subject mapping and preserved records.
-- [ ] Add the two-step move dialog to student actions and summary header.
-- [ ] Refresh class-dependent reports and show saved move activity/notifications.
-- [ ] Test security, preservation, and the signed-in desktop/mobile flow.
+- [x] Add an owner-checked atomic move with complete subject mapping and preserved records.
+- [x] Add the two-step move dialog to student actions and summary header.
+- [x] Refresh class-dependent reports and show saved move activity/notifications.
+- [x] Test security, preservation, and the signed-in desktop/mobile flow.
