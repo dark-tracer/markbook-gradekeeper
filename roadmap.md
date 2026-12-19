@@ -28,3 +28,9 @@
 - [x] Add the two-step move dialog to student actions and summary header.
 - [x] Refresh class-dependent reports and show saved move activity/notifications.
 - [x] Test security, preservation, and the signed-in desktop/mobile flow.
+
+# Cloudflare Workers deployment preparation
+- [x] Audit the TanStack Start, Lovable Cloud, authentication, storage, server-function, and migration architecture.
+- [ ] Add and validate the Wrangler deployment configuration without changing the existing Vite plugin setup.
+- [ ] Separate public environment configuration from private server secrets and provide a safe example file.
+- [ ] Run production build and deployment dry-run checks; document manual Cloudflare and authentication steps.
